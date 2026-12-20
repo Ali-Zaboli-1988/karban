@@ -1,12 +1,17 @@
-import type { Config } from 'tailwindcss';
-// Brand tokens: docs/ANCHOR.md §8
-export default {
-  content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
+import type { Config } from "tailwindcss";
+
+const config: Config = {
+  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
   theme: {
     extend: {
-      colors: { brand: { DEFAULT: '#12355B', light: '#1E5A99' }, accent: { warm: '#F59E0B', teal: '#2DD4BF' } },
-      fontFamily: { sans: ['"Vazirmatn Variable"', 'Tahoma', 'sans-serif'] },
+      colors: {
+        brand: "#12355B",
+        "brand-light": "#1E5A99",
+        accent: "#F59E0B",
+        success: "#2DD4BF",
+      },
     },
   },
   plugins: [],
-} satisfies Config;
+};
+export default config;
