@@ -1,0 +1,23 @@
+# Local development infrastructure only (run api/web with npm on the host).
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: karban, POSTGRES_PASSWORD: karban, POSTGRES_DB: karban }
+    ports: ["5432:5432"]
+    volumes: [pg_data:/var/lib/postgresql/data]
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "change-me"]
+    ports: ["6379:6379"]
+  meili:
+    image: getmeili/meilisearch:v1.11
+    environment: { MEILI_MASTER_KEY: change-me-master-key, MEILI_ENV: development }
+    ports: ["7700:7700"]
+    volumes: [meili_data:/meili_data]
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment: { MINIO_ROOT_USER: minioadmin, MINIO_ROOT_PASSWORD: minioadmin }
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [minio_data:/data]
+volumes: { pg_data: {}, meili_data: {}, minio_data: {} }

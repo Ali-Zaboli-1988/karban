@@ -1,0 +1,839 @@
+// Karban (کاربان) — Prisma schema v0.1
+// Conventions: uuid PKs, UTC timestamps, soft delete via deletedAt on user-facing tables.
+// *Normalized columns hold normalizeFa() output (see src/common/normalize-fa.ts) and feed search/dedup.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextSearch"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+}
+
+// ───────────────────────── Enums ─────────────────────────
+
+enum Role {
+  SEEKER
+  EMPLOYER
+  EDITOR
+  SUPPORT
+  OFFICE
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+}
+
+enum WorkType {
+  FULL_TIME
+  PART_TIME
+  PROJECT
+  FREELANCE
+  INTERNSHIP
+}
+
+enum RemoteType {
+  ONSITE
+  HYBRID
+  REMOTE
+}
+
+enum RemotePreference {
+  ONSITE
+  HYBRID
+  REMOTE
+  ANY
+}
+
+enum ProfileVisibility {
+  PUBLIC
+  EMPLOYERS_ONLY
+  PRIVATE
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum VerificationStatus {
+  NONE
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum CompanySize {
+  S1_10
+  S11_50
+  S51_200
+  S201_500
+  S500_PLUS
+}
+
+enum JobStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  REJECTED
+  EXPIRED
+  CLOSED
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  VIEWED
+  SHORTLISTED
+  INTERVIEW
+  REJECTED
+  HIRED
+  WITHDRAWN
+}
+
+enum CompanyMemberRole {
+  OWNER
+  ADMIN
+  RECRUITER
+  VIEWER
+}
+
+enum DocumentType {
+  COMPANY_REGISTRATION
+  OFFICIAL_GAZETTE
+  MANAGER_ID_CARD
+  OTHER
+}
+
+enum OtpPurpose {
+  REGISTER
+  LOGIN
+  VERIFY_MOBILE
+  RESET
+}
+
+enum ReportTargetType {
+  JOB
+  COMPANY
+  SEEKER
+  MESSAGE
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum BannedWordKind {
+  DISCRIMINATION
+  SPAM
+  SCAM
+}
+
+enum TicketStatus {
+  OPEN
+  PENDING
+  RESOLVED
+  CLOSED
+}
+
+enum PlanTarget {
+  EMPLOYER
+  SEEKER
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELED
+  REFUNDED
+}
+
+enum PaymentPurpose {
+  PLAN
+  SINGLE_JOB
+  FEATURED_JOB
+  SEEKER_SUBSCRIPTION
+}
+
+enum ReceptionType {
+  NEW_SEEKER
+  NEW_EMPLOYER
+  FOLLOW_UP
+  SUPPORT
+}
+
+enum ReceptionStatus {
+  WAITING
+  CALLED
+  IN_SERVICE
+  DONE
+  NO_SHOW
+}
+
+enum ScanStatus {
+  PENDING
+  CLEAN
+  INFECTED
+}
+
+enum NotificationType {
+  APPLICATION_STATUS
+  NEW_MESSAGE
+  JOB_APPROVED
+  JOB_REJECTED
+  COMPANY_VERIFIED
+  COMPANY_REJECTED
+  JOB_RECOMMENDATION
+  SAVED_SEARCH_MATCH
+  SYSTEM
+}
+
+enum AlertFrequency {
+  OFF
+  INSTANT
+  DAILY
+  WEEKLY
+}
+
+// ───────────────────────── Identity & access ─────────────────────────
+
+model User {
+  id                   String     @id @default(uuid()) @db.Uuid
+  mobile               String     @unique // E.164, e.g. +989121234567
+  email                String?    @unique
+  passwordHash         String?
+  role                 Role
+  status               UserStatus @default(ACTIVE)
+  mobileVerifiedAt     DateTime?
+  emailVerifiedAt      DateTime?
+  nationalIdEnc        Bytes? // AES-256-GCM ciphertext (app-layer)
+  nationalIdHash       String?    @unique // HMAC-SHA256 for dedup lookups only
+  nationalIdVerifiedAt DateTime?
+  trustLevel           Int        @default(0) // 0..4, see PRD §8.2
+  isSeed               Boolean    @default(false)
+  lastLoginAt          DateTime?
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+  deletedAt            DateTime?
+
+  seekerProfile  SeekerProfile?
+  ownedCompanies Company[]          @relation("CompanyOwner")
+  memberships    CompanyMember[]
+  refreshTokens  RefreshToken[]
+  bookmarks      Bookmark[]
+  savedSearches  SavedSearch[]
+  notifications  Notification[]
+  reportsMade    Report[]           @relation("Reporter")
+  reportsHandled Report[]           @relation("Handler")
+  tickets        Ticket[]           @relation("TicketOwner")
+  ticketsAssigned Ticket[]          @relation("TicketAssignee")
+  ticketMessages TicketMessage[]
+  messages       Message[]
+  auditLogs      AuditLog[]
+  files          File[]
+  payments       Payment[]
+  subscriptions  Subscription[]
+  jobsCreated    Job[]              @relation("JobCreator")
+  receptionServed ReceptionTicket[] @relation("ReceptionStaff")
+  reviewedDocs   CompanyDocument[]  @relation("DocReviewer")
+  statusChanges  ApplicationEvent[]
+  profileViews   ProfileAccessLog[]
+
+  @@index([role, status])
+  @@index([createdAt])
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique
+  familyId   String    @db.Uuid // rotation family; reuse of a revoked token kills the family
+  userAgent  String?
+  ip         String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model OtpCode {
+  id        String     @id @default(uuid()) @db.Uuid
+  mobile    String
+  codeHash  String
+  purpose   OtpPurpose
+  attempts  Int        @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  ip        String?
+  createdAt DateTime   @default(now())
+
+  @@index([mobile, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @db.Uuid
+  action    String // e.g. job.approve, company.verify, user.suspend, reception.assist
+  entity    String
+  entityId  String?
+  meta      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+}
+
+// Logs every time an employer views a seeker profile / downloads a resume.
+model ProfileAccessLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  viewerId  String   @db.Uuid
+  seekerId  String   @db.Uuid
+  kind      String // VIEW | RESUME_DOWNLOAD
+  createdAt DateTime @default(now())
+
+  viewer User          @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+  seeker SeekerProfile @relation(fields: [seekerId], references: [id], onDelete: Cascade)
+
+  @@index([seekerId, createdAt])
+  @@index([viewerId, createdAt])
+}
+
+// ───────────────────────── Geography & taxonomy ─────────────────────────
+
+model City {
+  id       Int    @id @default(autoincrement())
+  slug     String @unique
+  nameFa   String
+  province String
+  lat      Float?
+  lng      Float?
+
+  seekers   SeekerProfile[]
+  companies Company[]
+  jobs      Job[]
+
+  @@index([province])
+}
+
+model JobCategory {
+  id       Int    @id @default(autoincrement())
+  slug     String @unique
+  nameFa   String
+  parentId Int?
+  sort     Int    @default(0)
+
+  parent   JobCategory?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children JobCategory[] @relation("CategoryTree")
+  jobs     Job[]
+  skills   Skill[]
+  companies Company[]
+
+  @@index([parentId])
+}
+
+model Skill {
+  id             Int      @id @default(autoincrement())
+  nameFa         String
+  nameNormalized String   @unique
+  aliases        String[] @default([])
+  categoryId     Int?
+  isApproved     Boolean  @default(true) // user-suggested skills start false until an editor approves
+  createdAt      DateTime @default(now())
+
+  category    JobCategory? @relation(fields: [categoryId], references: [id])
+  seekerSkills SeekerSkill[]
+  jobSkills    JobSkill[]
+
+  @@index([categoryId])
+}
+
+// ───────────────────────── Seeker ─────────────────────────
+
+model SeekerProfile {
+  id                 String            @id @default(uuid()) @db.Uuid
+  userId             String            @unique @db.Uuid
+  fullName           String
+  headline           String?
+  bio                String?
+  cityId             Int?
+  // gender & birthYear are optional, never filterable by employers, never used in matching.
+  gender             Gender?
+  birthYear          Int?
+  experienceYears    Int               @default(0)
+  expectedSalaryMin  Int? // Toman / month
+  expectedSalaryMax  Int?
+  workTypes          WorkType[]
+  remotePreference   RemotePreference  @default(ANY)
+  visibility         ProfileVisibility @default(EMPLOYERS_ONLY)
+  completeness       Int               @default(0)
+  resumeFileId       String?           @db.Uuid
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  city         City?              @relation(fields: [cityId], references: [id])
+  skills       SeekerSkill[]
+  experiences  Experience[]
+  educations   Education[]
+  applications Application[]
+  accessLogs   ProfileAccessLog[]
+
+  @@index([cityId, visibility])
+  @@index([visibility])
+}
+
+model SeekerSkill {
+  seekerId String @db.Uuid
+  skillId  Int
+  level    Int    @default(3) // 1..5
+  years    Int?
+
+  seeker SeekerProfile @relation(fields: [seekerId], references: [id], onDelete: Cascade)
+  skill  Skill         @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([seekerId, skillId])
+  @@index([skillId, level])
+}
+
+model Experience {
+  id          String    @id @default(uuid()) @db.Uuid
+  seekerId    String    @db.Uuid
+  company     String
+  title       String
+  startDate   DateTime
+  endDate     DateTime?
+  description String?
+
+  seeker SeekerProfile @relation(fields: [seekerId], references: [id], onDelete: Cascade)
+
+  @@index([seekerId])
+}
+
+model Education {
+  id          String @id @default(uuid()) @db.Uuid
+  seekerId    String @db.Uuid
+  institution String
+  degree      String
+  field       String?
+  startYear   Int?
+  endYear     Int?
+
+  seeker SeekerProfile @relation(fields: [seekerId], references: [id], onDelete: Cascade)
+
+  @@index([seekerId])
+}
+
+// ───────────────────────── Company ─────────────────────────
+
+model Company {
+  id                 String             @id @default(uuid()) @db.Uuid
+  ownerId            String             @db.Uuid
+  nameFa             String
+  nameEn             String?
+  nameNormalized     String
+  slug               String             @unique
+  categoryId         Int? // industry
+  size               CompanySize        @default(S1_10)
+  foundedYear        Int?
+  website            String?
+  description        String?
+  logoFileId         String?            @db.Uuid
+  cityId             Int?
+  address            String?
+  lat                Float?
+  lng                Float?
+  isIndividual       Boolean            @default(false) // individual employer without legal entity
+  verificationStatus VerificationStatus @default(NONE)
+  verifiedAt         DateTime?
+  badge              Boolean            @default(false)
+  approvedJobsCount  Int                @default(0) // drives progressive trust (≥3 → fast publish)
+  isSeed             Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  deletedAt          DateTime?
+
+  owner     User              @relation("CompanyOwner", fields: [ownerId], references: [id])
+  category  JobCategory?      @relation(fields: [categoryId], references: [id])
+  city      City?             @relation(fields: [cityId], references: [id])
+  members   CompanyMember[]
+  documents CompanyDocument[]
+  jobs      Job[]
+  subscriptions Subscription[]
+
+  @@index([nameNormalized])
+  @@index([cityId])
+  @@index([verificationStatus])
+}
+
+model CompanyMember {
+  companyId String            @db.Uuid
+  userId    String            @db.Uuid
+  role      CompanyMemberRole @default(RECRUITER)
+  createdAt DateTime          @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, userId])
+  @@index([userId])
+}
+
+model CompanyDocument {
+  id         String             @id @default(uuid()) @db.Uuid
+  companyId  String             @db.Uuid
+  type       DocumentType
+  fileId     String             @db.Uuid
+  status     VerificationStatus @default(PENDING)
+  reviewerId String?            @db.Uuid
+  note       String?
+  createdAt  DateTime           @default(now())
+  reviewedAt DateTime?
+
+  company  Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  file     File    @relation(fields: [fileId], references: [id])
+  reviewer User?   @relation("DocReviewer", fields: [reviewerId], references: [id])
+
+  @@index([companyId, status])
+}
+
+// ───────────────────────── Jobs ─────────────────────────
+
+model Job {
+  id              String     @id @default(uuid()) @db.Uuid
+  companyId       String     @db.Uuid
+  createdById     String     @db.Uuid
+  title           String
+  titleNormalized String
+  slug            String     @unique
+  categoryId      Int
+  description     String
+  requirements    String?
+  benefits        String?
+  workType        WorkType
+  remoteType      RemoteType @default(ONSITE)
+  cityId          Int?
+  salaryMin       Int? // Toman / month
+  salaryMax       Int?
+  salaryHidden    Boolean    @default(false)
+  experienceMin   Int?
+  status          JobStatus  @default(DRAFT)
+  rejectReason    String?
+  publishedAt     DateTime?
+  expiresAt       DateTime?
+  viewCount       Int        @default(0)
+  applyCount      Int        @default(0)
+  isFeatured      Boolean    @default(false)
+  featuredUntil   DateTime?
+  isSeed          Boolean    @default(false)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy    User          @relation("JobCreator", fields: [createdById], references: [id])
+  category     JobCategory   @relation(fields: [categoryId], references: [id])
+  city         City?         @relation(fields: [cityId], references: [id])
+  skills       JobSkill[]
+  applications Application[]
+  bookmarks    Bookmark[]
+
+  @@index([status, publishedAt(sort: Desc)])
+  @@index([categoryId, cityId, status])
+  @@index([companyId, status])
+  @@index([expiresAt])
+  @@index([titleNormalized])
+}
+
+model JobSkill {
+  jobId    String  @db.Uuid
+  skillId  Int
+  required Boolean @default(true)
+  minLevel Int     @default(1) // 1..5
+
+  job   Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  skill Skill @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, skillId])
+  @@index([skillId])
+}
+
+// ───────────────────────── Applications & messaging ─────────────────────────
+
+model Application {
+  id             String            @id @default(uuid()) @db.Uuid
+  jobId          String            @db.Uuid
+  seekerId       String            @db.Uuid
+  coverLetter    String?
+  resumeFileId   String?           @db.Uuid
+  status         ApplicationStatus @default(SUBMITTED)
+  matchScore     Int               @default(0) // 0..100
+  matchBreakdown Json?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  job    Job                @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  seeker SeekerProfile      @relation(fields: [seekerId], references: [id], onDelete: Cascade)
+  events ApplicationEvent[]
+  thread Thread?
+
+  @@unique([jobId, seekerId])
+  @@index([jobId, status, matchScore(sort: Desc)])
+  @@index([seekerId, createdAt])
+}
+
+model ApplicationEvent {
+  id            String             @id @default(uuid()) @db.Uuid
+  applicationId String             @db.Uuid
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  actorId       String?            @db.Uuid
+  createdAt     DateTime           @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  actor       User?       @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+}
+
+model Thread {
+  id            String   @id @default(uuid()) @db.Uuid
+  applicationId String   @unique @db.Uuid
+  lastMessageAt DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  messages    Message[]
+}
+
+model Message {
+  id        String    @id @default(uuid()) @db.Uuid
+  threadId  String    @db.Uuid
+  senderId  String    @db.Uuid
+  body      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  thread Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender User   @relation(fields: [senderId], references: [id])
+
+  @@index([threadId, createdAt])
+}
+
+// ───────────────────────── Engagement ─────────────────────────
+
+model Bookmark {
+  userId    String   @db.Uuid
+  jobId     String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@id([userId, jobId])
+}
+
+model SavedSearch {
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String         @db.Uuid
+  name           String?
+  query          Json
+  alertFrequency AlertFrequency @default(DAILY)
+  lastAlertAt    DateTime?
+  createdAt      DateTime       @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  type      NotificationType
+  payload   Json?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt(sort: Desc)])
+}
+
+// ───────────────────────── Trust, safety & support ─────────────────────────
+
+model Report {
+  id           String           @id @default(uuid()) @db.Uuid
+  reporterId   String           @db.Uuid
+  targetType   ReportTargetType
+  targetId     String
+  reason       String
+  details      String?
+  status       ReportStatus     @default(OPEN)
+  handledById  String?          @db.Uuid
+  resolution   String?
+  createdAt    DateTime         @default(now())
+  resolvedAt   DateTime?
+
+  reporter  User  @relation("Reporter", fields: [reporterId], references: [id])
+  handledBy User? @relation("Handler", fields: [handledById], references: [id])
+
+  @@unique([reporterId, targetType, targetId]) // one report per user per target
+  @@index([targetType, targetId])
+  @@index([status, createdAt])
+}
+
+model BannedWord {
+  id         String         @id @default(uuid()) @db.Uuid
+  word       String
+  normalized String         @unique
+  kind       BannedWordKind
+  createdAt  DateTime       @default(now())
+}
+
+model Ticket {
+  id         String       @id @default(uuid()) @db.Uuid
+  userId     String       @db.Uuid
+  subject    String
+  status     TicketStatus @default(OPEN)
+  assigneeId String?      @db.Uuid
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  user     User            @relation("TicketOwner", fields: [userId], references: [id])
+  assignee User?           @relation("TicketAssignee", fields: [assigneeId], references: [id])
+  messages TicketMessage[]
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+model TicketMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  ticketId  String   @db.Uuid
+  senderId  String   @db.Uuid
+  body      String
+  createdAt DateTime @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender User   @relation(fields: [senderId], references: [id])
+
+  @@index([ticketId, createdAt])
+}
+
+model File {
+  id         String     @id @default(uuid()) @db.Uuid
+  ownerId    String?    @db.Uuid
+  bucket     String
+  key        String
+  mime       String
+  size       Int
+  checksum   String?
+  scanStatus ScanStatus @default(PENDING)
+  isPrivate  Boolean    @default(true)
+  createdAt  DateTime   @default(now())
+
+  owner     User?             @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  documents CompanyDocument[]
+
+  @@unique([bucket, key])
+  @@index([ownerId])
+}
+
+// ───────────────────────── Billing ─────────────────────────
+
+model Plan {
+  id            String     @id @default(uuid()) @db.Uuid
+  code          String     @unique // free, pro, enterprise, single_job, featured_7d, seeker_plus
+  target        PlanTarget
+  nameFa        String
+  priceToman    Int
+  jobLimit      Int        @default(0) // active jobs allowed
+  featuredSlots Int        @default(0)
+  durationDays  Int        @default(30)
+  features      Json?
+  isActive      Boolean    @default(true)
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id        String             @id @default(uuid()) @db.Uuid
+  userId    String             @db.Uuid
+  companyId String?            @db.Uuid
+  planId    String             @db.Uuid
+  startsAt  DateTime
+  endsAt    DateTime
+  status    SubscriptionStatus @default(ACTIVE)
+  createdAt DateTime           @default(now())
+
+  user    User     @relation(fields: [userId], references: [id])
+  company Company? @relation(fields: [companyId], references: [id])
+  plan    Plan     @relation(fields: [planId], references: [id])
+
+  @@index([userId, status])
+  @@index([companyId, status])
+  @@index([endsAt])
+}
+
+model Payment {
+  id          String         @id @default(uuid()) @db.Uuid
+  userId      String         @db.Uuid
+  amountToman Int
+  gateway     String         @default("zarinpal")
+  authority   String?        @unique
+  refId       String?
+  status      PaymentStatus  @default(PENDING)
+  purpose     PaymentPurpose
+  meta        Json? // planId / jobId etc.
+  createdAt   DateTime       @default(now())
+  paidAt      DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+// ───────────────────────── In-person office ─────────────────────────
+
+model ReceptionTicket {
+  id          String          @id @default(uuid()) @db.Uuid
+  number      Int // daily queue number
+  queueDate   DateTime        @db.Date
+  visitorName String
+  mobile      String
+  type        ReceptionType
+  status      ReceptionStatus @default(WAITING)
+  staffId     String?         @db.Uuid
+  notes       String?
+  queuedAt    DateTime        @default(now())
+  calledAt    DateTime?
+  doneAt      DateTime?
+
+  staff User? @relation("ReceptionStaff", fields: [staffId], references: [id])
+
+  @@unique([queueDate, number])
+  @@index([status, queueDate])
+}
