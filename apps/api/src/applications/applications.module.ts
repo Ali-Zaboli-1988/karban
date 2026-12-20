@@ -1,7 +1,8 @@
-import { AuthModule } from '../auth/auth.module';
+import { AuthModule } from "../auth/auth.module";
 import { Body, Controller, Get, Module, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { computeMatch } from "../matching/score";
 
 @Controller("applications")
 @UseGuards(JwtAuthGuard)
@@ -10,11 +11,43 @@ class ApplicationsController {
 
   @Post("jobs/:jobId/apply")
   async apply(@Req() req: any, @Param("jobId") jobId: string, @Body() body: any) {
-    const profile = await this.prisma.seekerProfile.findUniqueOrThrow({ where: { userId: req.user.sub } });
-    const data = await this.prisma.application.create({
-      data: { jobId, seekerId: profile.id, coverLetter: body.coverLetter || null, matchScore: body.matchScore || 0 },
+    const profile = await this.prisma.seekerProfile.findUniqueOrThrow({
+      where: { userId: req.user.sub },
+      include: { skills: true },
     });
-    return { data };
+    const job = await this.prisma.job.findUniqueOrThrow({
+      where: { id: jobId },
+      include: { skills: true },
+    });
+
+    const result = computeMatch(
+      {
+        skills: new Map(profile.skills.map((s) => [s.skillId, s.level])),
+        cityId: profile.cityId ?? null,
+        remotePreference: (profile.remotePreference as any) ?? "ANY",
+        workTypes: profile.workTypes ?? [],
+        expectedSalaryMin: profile.expectedSalaryMin ?? null,
+      },
+      {
+        skills: job.skills.map((s) => ({ skillId: s.skillId, required: s.required, minLevel: s.minLevel })),
+        cityId: job.cityId ?? null,
+        remoteType: job.remoteType as any,
+        workType: job.workType,
+        salaryMax: job.salaryMax ?? null,
+        salaryHidden: job.salaryHidden,
+      },
+    );
+
+    const data = await this.prisma.application.create({
+      data: {
+        jobId,
+        seekerId: profile.id,
+        coverLetter: body.coverLetter || null,
+        matchScore: result.score,
+        matchBreakdown: result.breakdown as any,
+      },
+    });
+    return { data, match: result };
   }
 
   @Get("me")
@@ -37,5 +70,3 @@ class ApplicationsController {
 
 @Module({ imports: [AuthModule], controllers: [ApplicationsController] })
 export class ApplicationsModule {}
-
-
