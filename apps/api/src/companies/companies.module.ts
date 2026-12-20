@@ -1,6 +1,7 @@
+import { AuthModule } from '../auth/auth.module';
 import { Body, Controller, Get, Module, Param, Post, Put, Req, UseGuards } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
-import { RolesGuard } from "../auth/roles";
+import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 
 @Controller("companies")
 class CompaniesController {
@@ -16,14 +17,14 @@ class CompaniesController {
   }
 
   @Get("me")
-  @UseGuards(RolesGuard)
+  @UseGuards(JwtAuthGuard)
   async me(@Req() req: any) {
     const company = await this.prisma.company.findFirst({ where: { ownerId: req.user.sub } });
     return { data: company };
   }
 
   @Put("me")
-  @UseGuards(RolesGuard)
+  @UseGuards(JwtAuthGuard)
   async upsert(@Req() req: any, @Body() body: any) {
     const existing = await this.prisma.company.findFirst({ where: { ownerId: req.user.sub } });
     const data = existing
@@ -33,5 +34,7 @@ class CompaniesController {
   }
 }
 
-@Module({ controllers: [CompaniesController] })
+@Module({ imports: [AuthModule], controllers: [CompaniesController] })
 export class CompaniesModule {}
+
+

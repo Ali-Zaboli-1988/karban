@@ -116,6 +116,6 @@ class AuthController {
   ],
   controllers: [AuthController],
   providers: [OtpService],
-  exports: [OtpService],
+  exports: [OtpService, JwtModule],
 })
 export class AuthModule {}
