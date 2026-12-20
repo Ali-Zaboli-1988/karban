@@ -19,6 +19,7 @@ export default function EmployerPage() {
     <main dir="rtl" className="mx-auto max-w-2xl p-8">
       <h1 className="text-2xl font-bold">داشبورد کارفرما</h1>
       <p className="mt-2">{company ? company.nameFa : "هنوز شرکتی ثبت نشده."}</p>
+      <a href="/employer/company" className="mt-4 inline-block rounded bg-brand px-4 py-2 text-white">ویرایش شرکت</a>
     </main>
   );
 }
