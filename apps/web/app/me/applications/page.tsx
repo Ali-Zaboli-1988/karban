@@ -1,0 +1,31 @@
+"use client";
+import { useEffect, useState } from "react";
+
+export default function MyApplicationsPage() {
+  const [apps, setApps] = useState<any[]>([]);
+  const [msg, setMsg] = useState("");
+
+  useEffect(() => {
+    const token = localStorage.getItem("karban_access");
+    if (!token) { setMsg("ابتدا وارد شوید."); return; }
+    fetch("http://localhost:3001/api/v1/applications/me", { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => r.json())
+      .then((j) => setApps(j.data ?? []));
+  }, []);
+
+  if (msg) return <main dir="rtl" className="p-8">{msg}</main>;
+
+  return (
+    <main dir="rtl" className="mx-auto max-w-3xl p-8">
+      <h1 className="text-2xl font-bold">درخواست‌های من</h1>
+      <ul className="mt-4 space-y-3">
+        {apps.map((a: any) => (
+          <li key={a.id} className="rounded border p-3">
+            <strong>{a.job?.title}</strong>
+            <div>{a.job?.company?.nameFa} — وضعیت: {a.status}</div>
+          </li>
+        ))}
+      </ul>
+    </main>
+  );
+}
