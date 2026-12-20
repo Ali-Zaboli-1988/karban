@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { JobsModule } from './jobs/jobs.module';
 import { SearchModule } from './search/search.module';
 import { SeekersModule } from './seekers/seekers.module';
+import { CompaniesModule } from './companies/companies.module';
 
 @Module({
   imports: [
@@ -18,6 +19,8 @@ import { SeekersModule } from './seekers/seekers.module';
     JobsModule,
     SearchModule,
     SeekersModule,
+    CompaniesModule,
   ],
 })
 export class AppModule {}
+
