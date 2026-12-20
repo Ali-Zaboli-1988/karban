@@ -29,6 +29,7 @@
     "class-validator": "^0.14.1",
     "cookie-parser": "^1.4.6",
     "helmet": "^7.1.0",
+    "meilisearch": "^0.41.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },

@@ -5,12 +5,8 @@ import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
 import { JobsModule } from './jobs/jobs.module';
+import { SearchModule } from './search/search.module';
 
-/**
- * Module map (see docs/ANCHOR.md §5). Implemented now: prisma, health, auth (OTP skeleton), jobs (read endpoints).
- * TODO modules (empty folders intentionally not created): seekers, companies, applications, messages, search,
- * matching (logic in src/matching), notifications, payments, moderation, support, reception, admin, files, audit.
- */
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -19,6 +15,7 @@ import { JobsModule } from './jobs/jobs.module';
     HealthModule,
     AuthModule,
     JobsModule,
+    SearchModule,
   ],
 })
 export class AppModule {}
