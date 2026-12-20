@@ -5,12 +5,14 @@ export default function Home() {
     <main dir="rtl" className="mx-auto max-w-3xl p-8">
       <h1 className="text-3xl font-bold text-brand">کاربان</h1>
       <p className="mt-2">مهارتت را ببین، شغلت را پیدا کن.</p>
-      <Link href="/jobs" className="mt-6 inline-block rounded bg-brand px-4 py-2 text-white">
-<Link href="/auth/login" className="mt-3 inline-block rounded border border-brand px-4 py-2 text-brand">
-  ورود / ثبت‌نام
-</Link>
-        دیدن آگهی‌های شغلی
-      </Link>
+      <div className="mt-6 flex gap-3">
+        <Link href="/jobs" className="rounded bg-brand px-4 py-2 text-white">
+          دیدن آگهی‌های شغلی
+        </Link>
+        <Link href="/auth/login" className="rounded border border-brand px-4 py-2 text-brand">
+          ورود / ثبت‌نام
+        </Link>
+      </div>
     </main>
   );
 }
