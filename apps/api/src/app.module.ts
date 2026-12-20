@@ -5,6 +5,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
 import { JobsModule } from './jobs/jobs.module';
+import { EmployerJobsModule } from './jobs/employer-jobs.module';
 import { SearchModule } from './search/search.module';
 import { SeekersModule } from './seekers/seekers.module';
 import { CompaniesModule } from './companies/companies.module';
@@ -26,6 +27,7 @@ import { ReceptionModule } from './reception/reception.module';
     HealthModule,
     AuthModule,
     JobsModule,
+    EmployerJobsModule,
     SearchModule,
     SeekersModule,
     CompaniesModule,
@@ -41,6 +43,7 @@ import { ReceptionModule } from './reception/reception.module';
   ],
 })
 export class AppModule {}
+
 
 
 
