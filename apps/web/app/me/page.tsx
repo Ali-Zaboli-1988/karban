@@ -21,6 +21,9 @@ export default function MePage() {
     <main dir="rtl" className="mx-auto max-w-2xl p-8">
       <h1 className="text-2xl font-bold">پروفایل من</h1>
       <p className="mt-2">{data.fullName} — {data.headline}</p>
+    <a href="/me/profile" className="mt-4 inline-block rounded bg-brand px-4 py-2 text-white">
+  ویرایش پروفایل
+</a>
     </main>
   );
 }
