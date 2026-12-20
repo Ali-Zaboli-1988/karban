@@ -47,15 +47,23 @@
 
 ## ۵. نقشهٔ ماژول‌ها
 
-| ماژول | وضعیت در اسکلت |
+| ماژول | وضعیت |
 |---|---|
-| `prisma`, `health` | ✅ آماده |
-| `auth` (OTP request/verify، `RolesGuard`) | ✅ اسکلت؛ صدور JWT و کوکی TODO |
-| `jobs` (لیست و جزئیات عمومی) | ✅ اسکلت؛ جستجو با Meilisearch TODO |
-| `seekers`, `companies`, `applications`, `messages` | ✅ TODO |
-| `search`, `notifications`, `payments`, `files` | ⬜ TODO |
-| `moderation` (فیلتر کلمات، صف ادیتور، گزارش) | ✅ TODO |
-| `support`, `reception` (دفتر حضوری), `admin`, `audit` | ✅ TODO |
+| `prisma`, `health` | ✅ |
+| `auth` (OTP، JWT، refresh چرخشی، `JwtAuthGuard`) | ✅ |
+| `jobs` (لیست، جزئیات، فیلتر، cursor، POST کارفرما) | ✅ |
+| `search` (Meilisearch + اسکریپت reindex) | ✅ |
+| `seekers`, `companies`, `applications` | ✅ |
+| `messages` (threads) | ✅ |
+| `admin` (stats، review-queue، approve/reject) | ✅ |
+| `notifications` | ✅ |
+| `files` (presigned MinIO) | ✅ |
+| `moderation` (reports) | ✅ |
+| `payments` (زرین‌پال sandbox stub) | ✅ |
+| `support` (tickets) | ✅ |
+| `reception` (صف حضوری) | ✅ |
+| `catalog` (categories, cities) | ✅ |
+| `audit`, `matching` (rule-based + tests) | ✅ |
 
 ## ۶. سطوح اعتماد (`User.trustLevel`)
 
@@ -108,3 +116,4 @@ cd ../web && npm install && npm run dev   # وب: http://localhost:3000
 5. قیمت‌های نهایی پلن‌ها پس از بررسی رقبا (در جدول `Plan`، نه در کد).
 6. هزینهٔ استعلام کد ملی و اینکه برای کارجو اجباری شود یا نه.
 7. سرمایهٔ در دسترس برای ۱۸–۲۴ ماه تا سربه‌سر شدن.
+
