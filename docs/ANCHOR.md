@@ -52,10 +52,10 @@
 | `prisma`, `health` | ✅ آماده |
 | `auth` (OTP request/verify، `RolesGuard`) | ✅ اسکلت؛ صدور JWT و کوکی TODO |
 | `jobs` (لیست و جزئیات عمومی) | ✅ اسکلت؛ جستجو با Meilisearch TODO |
-| `seekers`, `companies`, `applications`, `messages` | ⬜ TODO |
+| `seekers`, `companies`, `applications`, `messages` | ✅ TODO |
 | `search`, `notifications`, `payments`, `files` | ⬜ TODO |
-| `moderation` (فیلتر کلمات، صف ادیتور، گزارش) | ⬜ TODO |
-| `support`, `reception` (دفتر حضوری), `admin`, `audit` | ⬜ TODO |
+| `moderation` (فیلتر کلمات، صف ادیتور، گزارش) | ✅ TODO |
+| `support`, `reception` (دفتر حضوری), `admin`, `audit` | ✅ TODO |
 
 ## ۶. سطوح اعتماد (`User.trustLevel`)
 
@@ -98,6 +98,7 @@ cd ../web && npm install && npm run dev   # وب: http://localhost:3000
 | تاریخ | تغییر |
 |---|---|
 | v0.1 | ایجاد سند؛ ثبت D1–D12 |
+| v0.2 | پیاده‌سازی ماژول‌های core + search + صفحات فرانت (jobs, companies, categories, login, me, employer, admin, support, office, payments) |
 
 ## ۱۱. تصمیم‌های باز
 1. مشخصات واقعی VPS و ارائه‌دهنده.
