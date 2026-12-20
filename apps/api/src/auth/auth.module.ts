@@ -1,6 +1,10 @@
-import { Body, Controller, Ip, Module, Post } from '@nestjs/common';
+import { Body, Controller, Ip, Module, Post, Res, Req, UnauthorizedException } from '@nestjs/common';
+import { JwtModule, JwtService } from '@nestjs/jwt';
 import { IsIn, IsString, Length, Matches } from 'class-validator';
+import { Request, Response } from 'express';
+import { randomUUID, createHash } from 'crypto';
 import { OtpService } from './otp.service';
+import { PrismaService } from '../prisma/prisma.service';
 
 class OtpRequestDto {
   @Matches(/^(\+98|0)?9\d{9}$/, { message: 'INVALID_MOBILE' }) mobile!: string;
@@ -11,13 +15,107 @@ class OtpVerifyDto {
   @IsString() @Length(6, 6) code!: string;
 }
 
-@Controller('auth')
-class AuthController {
-  constructor(private readonly otp: OtpService) {}
-  @Post('otp/request') request(@Body() dto: OtpRequestDto, @Ip() ip: string) { return this.otp.request(dto.mobile, dto.purpose, ip); }
-  // TODO: on success create/find User, issue access JWT (15m) + rotating refresh cookie (30d), set trustLevel=1.
-  @Post('otp/verify') async verify(@Body() dto: OtpVerifyDto) { const mobile = await this.otp.verify(dto.mobile, dto.code); return { verified: true, mobile }; }
+const ACCESS_TTL = '15m';
+const REFRESH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function normalizeMobile(m: string) {
+  const digits = m.replace(/\D/g, '');
+  const local = digits.startsWith('98') ? digits.slice(2) : digits.startsWith('0') ? digits.slice(1) : digits;
+  return `+98${local}`;
 }
 
-@Module({ controllers: [AuthController], providers: [OtpService], exports: [OtpService] })
+@Controller('auth')
+class AuthController {
+  constructor(
+    private readonly otp: OtpService,
+    private readonly jwt: JwtService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  @Post('otp/request')
+  request(@Body() dto: OtpRequestDto, @Ip() ip: string) {
+    return this.otp.request(dto.mobile, dto.purpose, ip);
+  }
+
+  @Post('otp/verify')
+  async verify(@Body() dto: OtpVerifyDto, @Res({ passthrough: true }) res: Response) {
+    const mobileRaw = await this.otp.verify(dto.mobile, dto.code);
+    const mobile = normalizeMobile(mobileRaw);
+
+    let user = await this.prisma.user.findUnique({ where: { mobile } });
+    if (!user) {
+      user = await this.prisma.user.create({
+        data: {
+          mobile,
+          role: 'SEEKER',
+          status: 'ACTIVE',
+          mobileVerifiedAt: new Date(),
+          trustLevel: 1,
+        },
+      });
+    } else if (!user.mobileVerifiedAt || user.trustLevel < 1) {
+      user = await this.prisma.user.update({
+        where: { id: user.id },
+        data: { mobileVerifiedAt: user.mobileVerifiedAt ?? new Date(), trustLevel: Math.max(user.trustLevel, 1) },
+      });
+    }
+
+    const accessToken = await this.jwt.signAsync(
+      { sub: user.id, role: user.role, trustLevel: user.trustLevel },
+      { secret: process.env.JWT_ACCESS_SECRET || 'dev-access-secret', expiresIn: ACCESS_TTL },
+    );
+
+    const refreshToken = randomUUID() + '.' + randomUUID();
+    const tokenHash = createHash('sha256').update(refreshToken).digest('hex');
+    const familyId = randomUUID();
+
+    await this.prisma.refreshToken.create({
+      data: {
+        userId: user.id,
+        tokenHash,
+        familyId,
+        expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+      },
+    });
+
+    res.cookie('karban_refresh', refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: REFRESH_TTL_MS,
+      path: '/',
+    });
+
+    return { accessToken, user: { id: user.id, mobile: user.mobile, role: user.role, trustLevel: user.trustLevel } };
+  }
+
+  @Post('refresh')
+  async refresh(@Req() req: Request) {
+    const raw = req.cookies?.['karban_refresh'];
+    if (!raw) throw new UnauthorizedException('NO_REFRESH');
+    const tokenHash = createHash('sha256').update(raw).digest('hex');
+    const record = await this.prisma.refreshToken.findFirst({ where: { tokenHash, revokedAt: null } });
+    if (!record || record.expiresAt < new Date()) throw new UnauthorizedException('INVALID_REFRESH');
+
+    const user = await this.prisma.user.findUnique({ where: { id: record.userId } });
+    if (!user) throw new UnauthorizedException('USER_NOT_FOUND');
+
+    const accessToken = await this.jwt.signAsync(
+      { sub: user.id, role: user.role, trustLevel: user.trustLevel },
+      { secret: process.env.JWT_ACCESS_SECRET || 'dev-access-secret', expiresIn: ACCESS_TTL },
+    );
+    return { accessToken };
+  }
+}
+
+@Module({
+  imports: [
+    JwtModule.register({
+      secret: process.env.JWT_ACCESS_SECRET || 'dev-access-secret',
+    }),
+  ],
+  controllers: [AuthController],
+  providers: [OtpService],
+  exports: [OtpService],
+})
 export class AuthModule {}

@@ -50,8 +50,8 @@
 | ماژول | وضعیت در اسکلت |
 |---|---|
 | `prisma`, `health` | ✅ آماده |
-| `auth` (OTP request/verify، `RolesGuard`) | 🟡 اسکلت؛ صدور JWT و کوکی TODO |
-| `jobs` (لیست و جزئیات عمومی) | 🟡 اسکلت؛ جستجو با Meilisearch TODO |
+| `auth` (OTP request/verify، `RolesGuard`) | ✅ اسکلت؛ صدور JWT و کوکی TODO |
+| `jobs` (لیست و جزئیات عمومی) | ✅ اسکلت؛ جستجو با Meilisearch TODO |
 | `seekers`, `companies`, `applications`, `messages` | ⬜ TODO |
 | `search`, `notifications`, `payments`, `files` | ⬜ TODO |
 | `moderation` (فیلتر کلمات، صف ادیتور، گزارش) | ⬜ TODO |
