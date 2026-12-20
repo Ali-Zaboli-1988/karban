@@ -1,0 +1,24 @@
+"use client";
+import { useEffect, useState } from "react";
+
+export default function EmployerPage() {
+  const [company, setCompany] = useState<any>(null);
+  const [msg, setMsg] = useState("");
+
+  useEffect(() => {
+    const token = localStorage.getItem("karban_access");
+    if (!token) { setMsg("ابتدا وارد شوید."); return; }
+    fetch("http://localhost:3001/api/v1/companies/me", { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => r.json())
+      .then((j) => setCompany(j.data));
+  }, []);
+
+  if (msg) return <main dir="rtl" className="p-8">{msg}</main>;
+
+  return (
+    <main dir="rtl" className="mx-auto max-w-2xl p-8">
+      <h1 className="text-2xl font-bold">داشبورد کارفرما</h1>
+      <p className="mt-2">{company ? company.nameFa : "هنوز شرکتی ثبت نشده."}</p>
+    </main>
+  );
+}
