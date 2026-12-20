@@ -15,6 +15,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { FilesModule } from './files/files.module';
 import { ModerationModule } from './moderation/moderation.module';
 import { PaymentsModule } from './payments/payments.module';
+import { SupportModule } from './support/support.module';
 
 @Module({
   imports: [
@@ -34,9 +35,11 @@ import { PaymentsModule } from './payments/payments.module';
     FilesModule,
     ModerationModule,
     PaymentsModule,
+    SupportModule,
   ],
 })
 export class AppModule {}
+
 
 
 
