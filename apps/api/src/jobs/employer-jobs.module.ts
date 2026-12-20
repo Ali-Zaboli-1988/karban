@@ -1,4 +1,4 @@
-import { Body, Controller, Module, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Module, Post, Req, UseGuards } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthModule } from '../auth/auth.module';
@@ -32,6 +32,24 @@ class EmployerJobsController {
   }
 }
 
-@Module({ imports: [AuthModule], controllers: [EmployerJobsController] })
+@Controller('employer/jobs')
+@UseGuards(JwtAuthGuard)
+class MyJobsController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  @Get()
+  async mine(@Req() req: any) {
+    const company = await this.prisma.company.findFirst({ where: { ownerId: req.user.sub } });
+    if (!company) return { data: [] };
+    const data = await this.prisma.job.findMany({
+      where: { companyId: company.id, deletedAt: null },
+      select: { id: true, title: true, slug: true, status: true, rejectReason: true, publishedAt: true, createdAt: true, viewCount: true, applyCount: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    return { data };
+  }
+}
+
+@Module({ imports: [AuthModule], controllers: [EmployerJobsController, MyJobsController] })
 export class EmployerJobsModule {}
 

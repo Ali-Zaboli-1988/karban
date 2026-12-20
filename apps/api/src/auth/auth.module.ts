@@ -90,15 +90,43 @@ class AuthController {
   }
 
   @Post('refresh')
-  async refresh(@Req() req: Request) {
+  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Ip() ip: string) {
     const raw = req.cookies?.['karban_refresh'];
     if (!raw) throw new UnauthorizedException('NO_REFRESH');
     const tokenHash = createHash('sha256').update(raw).digest('hex');
-    const record = await this.prisma.refreshToken.findFirst({ where: { tokenHash, revokedAt: null } });
-    if (!record || record.expiresAt < new Date()) throw new UnauthorizedException('INVALID_REFRESH');
+    const record = await this.prisma.refreshToken.findUnique({ where: { tokenHash } });
+    if (!record) throw new UnauthorizedException('INVALID_REFRESH');
+    if (record.revokedAt) {
+      // reuse of a rotated token => assume theft, kill the whole family
+      await this.prisma.refreshToken.updateMany({ where: { familyId: record.familyId, revokedAt: null }, data: { revokedAt: new Date() } });
+      throw new UnauthorizedException('REFRESH_REUSED');
+    }
+    if (record.expiresAt < new Date()) throw new UnauthorizedException('INVALID_REFRESH');
 
     const user = await this.prisma.user.findUnique({ where: { id: record.userId } });
-    if (!user) throw new UnauthorizedException('USER_NOT_FOUND');
+    if (!user || user.status !== 'ACTIVE') throw new UnauthorizedException('USER_NOT_FOUND');
+
+    const next = randomUUID() + '.' + randomUUID();
+    await this.prisma.$transaction([
+      this.prisma.refreshToken.update({ where: { id: record.id }, data: { revokedAt: new Date() } }),
+      this.prisma.refreshToken.create({
+        data: {
+          userId: user.id,
+          tokenHash: createHash('sha256').update(next).digest('hex'),
+          familyId: record.familyId,
+          userAgent: req.headers['user-agent']?.slice(0, 255) ?? null,
+          ip,
+          expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+        },
+      }),
+    ]);
+    res.cookie('karban_refresh', next, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: REFRESH_TTL_MS,
+      path: '/',
+    });
 
     const accessToken = await this.jwt.signAsync(
       { sub: user.id, role: user.role, trustLevel: user.trustLevel },

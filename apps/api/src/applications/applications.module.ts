@@ -1,8 +1,11 @@
 import { AuthModule } from "../auth/auth.module";
-import { Body, Controller, Get, Module, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, Body, Controller, Get, Module, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { computeMatch } from "../matching/score";
+
+const STATUSES = ["SUBMITTED", "VIEWED", "SHORTLISTED", "INTERVIEW", "REJECTED", "HIRED", "WITHDRAWN"];
+const STAFF = ["ADMIN", "EDITOR"];
 
 @Controller("applications")
 @UseGuards(JwtAuthGuard)
@@ -15,10 +18,13 @@ class ApplicationsController {
       where: { userId: req.user.sub },
       include: { skills: true },
     });
-    const job = await this.prisma.job.findUniqueOrThrow({
+    const job = await this.prisma.job.findUnique({
       where: { id: jobId },
       include: { skills: true },
     });
+    if (!job || job.status !== "PUBLISHED") throw new NotFoundException("JOB_NOT_FOUND");
+    const dup = await this.prisma.application.findUnique({ where: { jobId_seekerId: { jobId, seekerId: profile.id } } });
+    if (dup) throw new ConflictException("ALREADY_APPLIED");
 
     const result = computeMatch(
       {
@@ -61,9 +67,41 @@ class ApplicationsController {
     return { data };
   }
 
+  /** Employer: applicants of one of their own jobs, best match first. */
+  @Get("jobs/:jobId/applicants")
+  async applicants(@Req() req: any, @Param("jobId") jobId: string) {
+    const job = await this.prisma.job.findUnique({ where: { id: jobId }, include: { company: { select: { ownerId: true } } } });
+    if (!job) throw new NotFoundException("JOB_NOT_FOUND");
+    if (job.company.ownerId !== req.user.sub && !STAFF.includes(req.user.role)) throw new ForbiddenException("FORBIDDEN");
+    const data = await this.prisma.application.findMany({
+      where: { jobId, status: { not: "WITHDRAWN" } },
+      include: { seeker: { select: { id: true, fullName: true, headline: true, city: { select: { nameFa: true } } } } },
+      orderBy: [{ matchScore: "desc" }, { createdAt: "asc" }],
+    });
+    return { data };
+  }
+
   @Patch(":id/status")
-  async status(@Param("id") id: string, @Body() body: any) {
-    const data = await this.prisma.application.update({ where: { id }, data: { status: body.status } });
+  async status(@Req() req: any, @Param("id") id: string, @Body() body: any) {
+    const next = body?.status as string;
+    if (!STATUSES.includes(next)) throw new BadRequestException("INVALID_STATUS");
+    const app = await this.prisma.application.findUnique({
+      where: { id },
+      include: { seeker: { select: { userId: true } }, job: { select: { company: { select: { ownerId: true } } } } },
+    });
+    if (!app) throw new NotFoundException("APPLICATION_NOT_FOUND");
+    const uid = req.user.sub;
+    const isSeeker = app.seeker.userId === uid;
+    const isEmployer = app.job.company.ownerId === uid;
+    const isStaff = STAFF.includes(req.user.role);
+    // seeker may only withdraw; employer (job owner) may set any non-WITHDRAWN status
+    const allowed = isStaff || (isEmployer && next !== "WITHDRAWN") || (isSeeker && next === "WITHDRAWN");
+    if (!allowed) throw new ForbiddenException("FORBIDDEN");
+    if (app.status === next) return { data: app };
+    const [data] = await this.prisma.$transaction([
+      this.prisma.application.update({ where: { id }, data: { status: next as any } }),
+      this.prisma.applicationEvent.create({ data: { applicationId: id, fromStatus: app.status, toStatus: next as any, actorId: uid } }),
+    ]);
     return { data };
   }
 }

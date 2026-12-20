@@ -2,9 +2,11 @@ import { AuthModule } from '../auth/auth.module';
 import { Body, Controller, Get, Module, Param, Patch, Query, Req, UseGuards } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { Roles, RolesGuard } from "../auth/roles";
 
 @Controller("admin")
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles("ADMIN", "EDITOR")
 class AdminController {
   constructor(private readonly prisma: PrismaService) {}
 
