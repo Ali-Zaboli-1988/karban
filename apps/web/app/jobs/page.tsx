@@ -17,6 +17,9 @@ export default async function JobsPage({
   return (
     <main dir="rtl" className="mx-auto max-w-3xl p-8">
       <h1 className="text-2xl font-bold">آگهی‌های شغلی</h1>
+<p className="mt-2 text-sm">
+  <a href="/auth/login" className="text-brand-light underline">ورود / ثبت‌نام</a>
+</p>
       <form className="mt-4 flex gap-2">
         <input name="q" defaultValue={searchParams.q} placeholder="جستجو..." className="rounded border px-3 py-2" />
         <input name="city" defaultValue={searchParams.city} placeholder="شهر (slug)" className="rounded border px-3 py-2" />
