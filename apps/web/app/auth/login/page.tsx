@@ -29,6 +29,7 @@ export default function LoginPage() {
     if (res.ok) {
       localStorage.setItem("karban_access", json.accessToken);
       setMsg("ورود موفق.");
+    window.location.href = "/me";
     } else setMsg(json.message || "کد نامعتبر");
   }
 
