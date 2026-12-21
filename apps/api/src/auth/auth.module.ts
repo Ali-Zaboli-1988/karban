@@ -134,6 +134,20 @@ class AuthController {
     );
     return { accessToken };
   }
+
+  @Post('logout')
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const raw = req.cookies?.['karban_refresh'];
+    if (raw) {
+      const tokenHash = createHash('sha256').update(raw).digest('hex');
+      const record = await this.prisma.refreshToken.findUnique({ where: { tokenHash } });
+      if (record) {
+        await this.prisma.refreshToken.updateMany({ where: { familyId: record.familyId, revokedAt: null }, data: { revokedAt: new Date() } });
+      }
+    }
+    res.clearCookie('karban_refresh', { path: '/' });
+    return { ok: true };
+  }
 }
 
 @Module({
