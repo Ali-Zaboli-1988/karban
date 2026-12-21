@@ -1,6 +1,7 @@
 "use client";
-import { api } from "../lib/api";
-import { useState } from "react";
+import Link from "next/link";
+import { api, getRole } from "../lib/api";
+import { useEffect, useState } from "react";
 
 const ERRORS: Record<string, string> = {
   ALREADY_APPLIED: "قبلاً برای این آگهی درخواست داده‌اید.",
@@ -14,6 +15,8 @@ export default function ApplyButton({ jobId }: { jobId: string }) {
   const [msg, setMsg] = useState("");
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [role, setRole] = useState<string | null | undefined>(undefined);
+  useEffect(() => { setRole(getRole()); }, []);
 
   async function submit() {
     setBusy(true);
@@ -38,6 +41,10 @@ export default function ApplyButton({ jobId }: { jobId: string }) {
     }
     setBusy(false);
   }
+
+  if (role === undefined) return null;
+  if (role === null) return <p className="mt-6 text-sm">برای ارسال درخواست ابتدا <Link href="/auth/login" className="text-brand-light underline">وارد شوید</Link>.</p>;
+  if (role !== "SEEKER" && role !== "ADMIN") return <p className="mt-6 rounded bg-slate-100 p-3 text-sm text-slate-600">ارسال درخواست فقط برای حساب‌های کارجو ممکن است.</p>;
 
   if (done) return <p className="mt-6 rounded bg-green-50 p-3 text-sm text-green-700">{msg}</p>;
 

@@ -86,3 +86,26 @@ export function formatSalary(min: number | null, max: number | null): string {
   if (max) return `تا ${f(max)} تومان`;
   return "توافقی";
 }
+
+/** Role from the access token (UI hint only; the API enforces real permissions). */
+export function getRole(): string | null {
+  if (typeof window === "undefined") return null;
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!token) return null;
+  try {
+    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function roleHome(role: string | null | undefined): string {
+  switch (role) {
+    case "EMPLOYER": return "/employer";
+    case "ADMIN":
+    case "EDITOR": return "/admin";
+    case "SUPPORT": return "/support";
+    case "OFFICE": return "/office";
+    default: return "/me";
+  }
+}

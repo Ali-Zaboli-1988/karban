@@ -1,8 +1,9 @@
 "use client";
+import RequireRole from "../../components/RequireRole";
 import { api } from "../../lib/api";
 import { useEffect, useState } from "react";
 
-export default function MePage() {
+function MePage() {
   const [data, setData] = useState<any>(null);
   const [msg, setMsg] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -36,5 +37,13 @@ export default function MePage() {
   {data.fullName ? "ویرایش پروفایل" : "تکمیل پروفایل"}
 </a>
     </main>
+  );
+}
+
+export default function Page(props: any) {
+  return (
+    <RequireRole roles={["SEEKER"]}>
+      <MePage {...props} />
+    </RequireRole>
   );
 }

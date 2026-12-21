@@ -2,6 +2,7 @@ import { AuthModule } from '../auth/auth.module';
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Module, NotFoundException, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { Roles, RolesGuard } from "../auth/roles";
 
 const threadInclude = {
   application: {
@@ -15,7 +16,8 @@ const threadInclude = {
 } as const;
 
 @Controller("threads")
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles("SEEKER", "EMPLOYER")
 class MessagesController {
   constructor(private readonly prisma: PrismaService) {}
 

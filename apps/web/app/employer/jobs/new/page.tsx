@@ -1,4 +1,5 @@
 "use client";
+import RequireRole from "../../../../components/RequireRole";
 import Link from "next/link";
 import SkillsPicker, { PickedSkill } from "../../../../components/SkillsPicker";
 import { api, digitsOnly, errCode } from "../../../../lib/api";
@@ -18,7 +19,7 @@ const ERRORS: Record<string, string> = {
 const WORK_TYPES: [string, string][] = [["FULL_TIME", "تمام‌وقت"], ["PART_TIME", "پاره‌وقت"], ["PROJECT", "پروژه‌ای"], ["FREELANCE", "فریلنس"], ["INTERNSHIP", "کارآموزی"]];
 const REMOTE_TYPES: [string, string][] = [["ONSITE", "حضوری"], ["HYBRID", "ترکیبی"], ["REMOTE", "دورکاری"]];
 
-export default function NewJobPage() {
+function NewJobPage() {
   const [cats, setCats] = useState<any[]>([]);
   const [cities, setCities] = useState<any[]>([]);
   const [f, setF] = useState({ title: "", description: "", requirements: "", categoryId: "", cityId: "", workType: "FULL_TIME", remoteType: "ONSITE", salaryMin: "", salaryMax: "", salaryHidden: false });
@@ -110,5 +111,13 @@ export default function NewJobPage() {
         {msg && <p className="text-sm text-red-600">{msg}</p>}
       </form>
     </main>
+  );
+}
+
+export default function Page(props: any) {
+  return (
+    <RequireRole roles={["EMPLOYER"]}>
+      <NewJobPage {...props} />
+    </RequireRole>
   );
 }

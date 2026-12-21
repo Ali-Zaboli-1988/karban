@@ -1,5 +1,5 @@
 "use client";
-import { API_URL } from "../../../lib/api";
+import { API_URL, roleHome } from "../../../lib/api";
 import { FormEvent, useState } from "react";
 
 const ERRORS: Record<string, string> = {
@@ -7,6 +7,9 @@ const ERRORS: Record<string, string> = {
   OTP_RATE_LIMITED: "تعداد درخواست‌ها زیاد بود. چند دقیقه بعد دوباره تلاش کنید.",
   OTP_EXPIRED: "کد منقضی شده است. کد جدید دریافت کنید.",
   OTP_INVALID: "کد واردشده درست نیست.",
+  ACCOUNT_NOT_FOUND: "این شماره هنوز ثبت‌نام نکرده است. از تب «ثبت‌نام» استفاده کنید.",
+  ACCOUNT_TYPE_MISMATCH: "این شماره قبلاً با نوع حساب دیگری ثبت شده است. از تب «ورود» وارد شوید.",
+  ACCOUNT_DISABLED: "این حساب غیرفعال شده است. با پشتیبانی تماس بگیرید.",
   OTP_LOCKED: "تلاش‌های ناموفق زیاد بود. کد جدید دریافت کنید.",
 };
 
@@ -32,6 +35,8 @@ function errText(json: any, fallback: string) {
 export default function LoginPage() {
   const [mobile, setMobile] = useState("");
   const [code, setCode] = useState("");
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [accountType, setAccountType] = useState<"SEEKER" | "EMPLOYER">("SEEKER");
   const [step, setStep] = useState<"mobile" | "otp">("mobile");
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState(false);
@@ -46,7 +51,7 @@ export default function LoginPage() {
       const res = await fetch(`${API_URL}/auth/otp/request`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mobile, purpose: "LOGIN" }),
+        body: JSON.stringify({ mobile, purpose: mode === "register" ? "REGISTER" : "LOGIN" }),
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok) { setStep("otp"); setCode(""); setOk(true); setMsg("کد ارسال شد."); }
@@ -67,17 +72,19 @@ export default function LoginPage() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mobile, code }),
+        body: JSON.stringify(mode === "register" ? { mobile, code, accountType } : { mobile, code }),
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok) {
         localStorage.setItem("karban_access", json.accessToken);
         setOk(true); setMsg("ورود موفق.");
         const role = json.user?.role;
-        window.location.href = role === "ADMIN" || role === "EDITOR" ? "/admin" : role === "EMPLOYER" ? "/employer" : "/me";
+        window.location.href = roleHome(role);
         return;
       }
       setOk(false); setMsg(errText(json, "ورود انجام نشد."));
+      const c = Array.isArray(json?.message) ? json.message[0] : json?.message;
+      if (c === "ACCOUNT_NOT_FOUND" || c === "ACCOUNT_TYPE_MISMATCH" || c === "ACCOUNT_DISABLED") setStep("mobile"); // code is already used
     } catch {
       setOk(false); setMsg("خطا در ارتباط با سرور.");
     }
@@ -89,13 +96,31 @@ export default function LoginPage() {
       <h1 className="text-2xl font-bold">ورود به کاربان</h1>
       {step === "mobile" ? (
         <form onSubmit={requestOtp} className="mt-4 space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            {([["login", "ورود"], ["register", "ثبت‌نام"]] as const).map(([v, l]) => (
+              <button key={v} type="button" onClick={() => { setMode(v); setMsg(""); }}
+                className={`rounded px-3 py-2 text-sm ${mode === v ? "bg-brand text-white" : "border bg-white"}`}>{l}</button>
+            ))}
+          </div>
+          {mode === "register" && (
+            <div>
+              <div className="mb-1 text-sm text-slate-600">نوع حساب</div>
+              <div className="grid grid-cols-2 gap-2">
+                {([["SEEKER", "کارجو هستم"], ["EMPLOYER", "کارفرما هستم"]] as const).map(([v, l]) => (
+                  <button key={v} type="button" onClick={() => setAccountType(v)}
+                    className={`rounded border px-3 py-2 text-sm ${accountType === v ? "border-brand bg-brand text-white" : "bg-white"}`}>{l}</button>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-slate-500">نوع حساب بعد از ثبت‌نام قابل تغییر نیست و هر شماره فقط یک نوع حساب دارد.</p>
+            </div>
+          )}
           <input
             value={mobile}
             onChange={(e) => setMobile(limitMobile(digitsOnly(e.target.value)))}
             inputMode="numeric" autoComplete="tel" autoFocus dir="ltr"
             placeholder="09xxxxxxxxx" className="w-full rounded border px-3 py-2"
           />
-          <button type="submit" disabled={busy} className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50">دریافت کد</button>
+          <button type="submit" disabled={busy} className="w-full rounded bg-brand px-4 py-2 text-white disabled:opacity-50">{mode === "register" ? "ثبت‌نام و دریافت کد" : "دریافت کد"}</button>
         </form>
       ) : (
         <form onSubmit={verifyOtp} className="mt-4 space-y-3">

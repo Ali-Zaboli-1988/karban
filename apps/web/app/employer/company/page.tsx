@@ -1,8 +1,9 @@
 "use client";
+import RequireRole from "../../../components/RequireRole";
 import { api } from "../../../lib/api";
 import { useEffect, useState } from "react";
 
-export default function CompanyEditPage() {
+function CompanyEditPage() {
   const [nameFa, setNameFa] = useState("");
   const [slug, setSlug] = useState("");
   const [msg, setMsg] = useState("");
@@ -35,5 +36,13 @@ export default function CompanyEditPage() {
       <button onClick={save} className="mt-4 w-full rounded bg-brand px-4 py-2 text-white">ذخیره</button>
       {msg && <p className="mt-4 text-sm">{msg}</p>}
     </main>
+  );
+}
+
+export default function Page(props: any) {
+  return (
+    <RequireRole roles={["EMPLOYER"]}>
+      <CompanyEditPage {...props} />
+    </RequireRole>
   );
 }

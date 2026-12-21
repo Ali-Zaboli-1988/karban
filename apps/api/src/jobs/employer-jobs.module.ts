@@ -1,11 +1,13 @@
 import { BadRequestException, Body, Controller, Get, Module, Post, Req, UseGuards } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Roles, RolesGuard } from '../auth/roles';
 import { AuthModule } from '../auth/auth.module';
 import { normalizeFa } from '../common/normalize-fa';
 
 @Controller('jobs')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('EMPLOYER', 'ADMIN')
 class EmployerJobsController {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -86,7 +88,8 @@ class EmployerJobsController {
 }
 
 @Controller('employer/jobs')
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('EMPLOYER', 'ADMIN')
 class MyJobsController {
   constructor(private readonly prisma: PrismaService) {}
 

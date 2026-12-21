@@ -1,9 +1,10 @@
 "use client";
+import RequireRole from "../../components/RequireRole";
 import Link from "next/link";
 import { api } from "../../lib/api";
 import { useEffect, useState } from "react";
 
-export default function AdminPage() {
+function AdminPage() {
   const [stats, setStats] = useState<any>(null);
   const [msg, setMsg] = useState("در حال بارگذاری...");
 
@@ -36,5 +37,13 @@ export default function AdminPage() {
         <li>درخواست‌ها: {Number(stats.applications).toLocaleString("fa-IR")}</li>
       </ul>
     </main>
+  );
+}
+
+export default function Page(props: any) {
+  return (
+    <RequireRole roles={["ADMIN","EDITOR"]}>
+      <AdminPage {...props} />
+    </RequireRole>
   );
 }

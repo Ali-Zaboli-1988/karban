@@ -1,11 +1,12 @@
 "use client";
+import RequireRole from "../../../../../components/RequireRole";
 import Link from "next/link";
 import { api, STATUS_FA } from "../../../../../lib/api";
 import { useEffect, useState } from "react";
 
 const ACTIONS = ["SHORTLISTED", "INTERVIEW", "REJECTED", "HIRED"];
 
-export default function ApplicantsPage({ params }: { params: { id: string } }) {
+function ApplicantsPage({ params }: { params: { id: string } }) {
   const [apps, setApps] = useState<any[]>([]);
   const [msg, setMsg] = useState("در حال بارگذاری...");
 
@@ -68,5 +69,13 @@ export default function ApplicantsPage({ params }: { params: { id: string } }) {
         ))}
       </ul>
     </main>
+  );
+}
+
+export default function Page(props: any) {
+  return (
+    <RequireRole roles={["EMPLOYER"]}>
+      <ApplicantsPage {...props} />
+    </RequireRole>
   );
 }

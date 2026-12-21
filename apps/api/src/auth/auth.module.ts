@@ -1,6 +1,6 @@
-import { Body, Controller, Ip, Module, Post, Res, Req, UnauthorizedException } from '@nestjs/common';
+import { Body, ConflictException, Controller, ForbiddenException, Ip, Module, NotFoundException, Post, Res, Req, UnauthorizedException } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
-import { IsIn, IsString, Length, Matches } from 'class-validator';
+import { IsOptional, IsIn, IsString, Length, Matches } from 'class-validator';
 import { Request, Response } from 'express';
 import { randomUUID, createHash } from 'crypto';
 import { OtpService } from './otp.service';
@@ -13,6 +13,8 @@ class OtpRequestDto {
 class OtpVerifyDto {
   @Matches(/^(\+98|0)?9\d{9}$/, { message: 'INVALID_MOBILE' }) mobile!: string;
   @IsString() @Length(6, 6) code!: string;
+  /** Only used when the account is created by this verification; existing users keep their role. */
+  @IsOptional() @IsIn(['SEEKER', 'EMPLOYER']) accountType?: 'SEEKER' | 'EMPLOYER';
 }
 
 const ACCESS_TTL = '15m';
@@ -42,22 +44,28 @@ class AuthController {
     const mobileRaw = await this.otp.verify(dto.mobile, dto.code);
     const mobile = normalizeMobile(mobileRaw);
 
+    // One mobile number = one account = one role. accountType is sent only by the "register" tab.
     let user = await this.prisma.user.findUnique({ where: { mobile } });
     if (!user) {
+      if (!dto.accountType) throw new NotFoundException('ACCOUNT_NOT_FOUND');
       user = await this.prisma.user.create({
         data: {
           mobile,
-          role: 'SEEKER',
+          role: dto.accountType,
           status: 'ACTIVE',
           mobileVerifiedAt: new Date(),
           trustLevel: 1,
         },
       });
-    } else if (!user.mobileVerifiedAt || user.trustLevel < 1) {
-      user = await this.prisma.user.update({
-        where: { id: user.id },
-        data: { mobileVerifiedAt: user.mobileVerifiedAt ?? new Date(), trustLevel: Math.max(user.trustLevel, 1) },
-      });
+    } else {
+      if (user.status !== 'ACTIVE') throw new ForbiddenException('ACCOUNT_DISABLED');
+      if (dto.accountType && dto.accountType !== user.role) throw new ConflictException('ACCOUNT_TYPE_MISMATCH');
+      if (!user.mobileVerifiedAt || user.trustLevel < 1) {
+        user = await this.prisma.user.update({
+          where: { id: user.id },
+          data: { mobileVerifiedAt: user.mobileVerifiedAt ?? new Date(), trustLevel: Math.max(user.trustLevel, 1) },
+        });
+      }
     }
 
     const accessToken = await this.jwt.signAsync(

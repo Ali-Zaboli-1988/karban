@@ -1,5 +1,5 @@
 import { AuthModule } from "../auth/auth.module";
-import { Controller, Get, Module, Param, Post, Req, UseGuards } from "@nestjs/common";
+import { Controller, ForbiddenException, Get, Module, NotFoundException, Param, Post, Req, UseGuards } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
@@ -29,8 +29,20 @@ class FilesController {
   }
 
   @Get(":id/download")
-  async download(@Param("id") id: string) {
-    const file = await this.prisma.file.findUniqueOrThrow({ where: { id } });
+  async download(@Req() req: any, @Param("id") id: string) {
+    const file = await this.prisma.file.findUnique({ where: { id } });
+    if (!file) throw new NotFoundException("FILE_NOT_FOUND");
+    const uid = req.user.sub;
+    let allowed = file.ownerId === uid || ["ADMIN", "EDITOR"].includes(req.user.role);
+    if (!allowed) {
+      // an employer may fetch the resume of someone who applied to one of their jobs
+      const app = await this.prisma.application.findFirst({
+        where: { job: { company: { ownerId: uid } }, OR: [{ resumeFileId: id }, { seeker: { resumeFileId: id } }] },
+        select: { id: true },
+      });
+      allowed = !!app;
+    }
+    if (!allowed) throw new ForbiddenException("FORBIDDEN");
     const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: file.bucket, Key: file.key }), { expiresIn: 300 });
     return { url };
   }

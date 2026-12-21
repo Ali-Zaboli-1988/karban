@@ -1,4 +1,5 @@
 "use client";
+import RequireRole from "../../../components/RequireRole";
 import Link from "next/link";
 import { api, errCode, LEVEL_FA } from "../../../lib/api";
 import { useEffect, useState } from "react";
@@ -6,7 +7,7 @@ import { useEffect, useState } from "react";
 const WORK_FA: Record<string, string> = { FULL_TIME: "تمام‌وقت", PART_TIME: "پاره‌وقت", PROJECT: "پروژه‌ای", FREELANCE: "فریلنس", INTERNSHIP: "کارآموزی" };
 const REMOTE_FA: Record<string, string> = { ONSITE: "حضوری", HYBRID: "ترکیبی", REMOTE: "دورکاری" };
 
-export default function ReviewQueuePage() {
+function ReviewQueuePage() {
   const [jobs, setJobs] = useState<any[]>([]);
   const [msg, setMsg] = useState("در حال بارگذاری...");
   const [rejecting, setRejecting] = useState<string | null>(null);
@@ -86,5 +87,13 @@ export default function ReviewQueuePage() {
         ))}
       </ul>
     </main>
+  );
+}
+
+export default function Page(props: any) {
+  return (
+    <RequireRole roles={["ADMIN","EDITOR"]}>
+      <ReviewQueuePage {...props} />
+    </RequireRole>
   );
 }

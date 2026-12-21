@@ -2,16 +2,18 @@ import { AuthModule } from "../auth/auth.module";
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, Body, Controller, Get, Module, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { Roles, RolesGuard } from "../auth/roles";
 import { computeMatch } from "../matching/score";
 
 const STATUSES = ["SUBMITTED", "VIEWED", "SHORTLISTED", "INTERVIEW", "REJECTED", "HIRED", "WITHDRAWN"];
 const STAFF = ["ADMIN", "EDITOR"];
 
 @Controller("applications")
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 class ApplicationsController {
   constructor(private readonly prisma: PrismaService) {}
 
+  @Roles("SEEKER", "ADMIN")
   @Post("jobs/:jobId/apply")
   async apply(@Req() req: any, @Param("jobId") jobId: string, @Body() body: any) {
     const profile = await this.prisma.seekerProfile.findUnique({
@@ -57,9 +59,11 @@ class ApplicationsController {
     return { data, match: result };
   }
 
+  @Roles("SEEKER", "ADMIN")
   @Get("me")
   async mine(@Req() req: any) {
-    const profile = await this.prisma.seekerProfile.findUniqueOrThrow({ where: { userId: req.user.sub } });
+    const profile = await this.prisma.seekerProfile.findUnique({ where: { userId: req.user.sub } });
+    if (!profile) return { data: [] };
     const data = await this.prisma.application.findMany({
       where: { seekerId: profile.id },
       include: { job: { select: { title: true, slug: true, company: { select: { nameFa: true } } } } },
@@ -69,6 +73,7 @@ class ApplicationsController {
   }
 
   /** Employer: applicants of one of their own jobs, best match first. */
+  @Roles("EMPLOYER", "ADMIN", "EDITOR")
   @Get("jobs/:jobId/applicants")
   async applicants(@Req() req: any, @Param("jobId") jobId: string) {
     const job = await this.prisma.job.findUnique({ where: { id: jobId }, include: { company: { select: { ownerId: true } } } });

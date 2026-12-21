@@ -1,9 +1,10 @@
 "use client";
+import RequireRole from "../../../components/RequireRole";
 import Link from "next/link";
 import { api, STATUS_FA } from "../../../lib/api";
 import { useEffect, useState } from "react";
 
-export default function EmployerJobsPage() {
+function EmployerJobsPage() {
   const [jobs, setJobs] = useState<any[]>([]);
   const [msg, setMsg] = useState("در حال بارگذاری...");
 
@@ -44,5 +45,13 @@ export default function EmployerJobsPage() {
         ))}
       </ul>
     </main>
+  );
+}
+
+export default function Page(props: any) {
+  return (
+    <RequireRole roles={["EMPLOYER"]}>
+      <EmployerJobsPage {...props} />
+    </RequireRole>
   );
 }

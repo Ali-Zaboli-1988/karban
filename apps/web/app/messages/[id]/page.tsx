@@ -1,9 +1,10 @@
 "use client";
+import RequireRole from "../../../components/RequireRole";
 import Link from "next/link";
 import { api } from "../../../lib/api";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
-export default function ThreadPage({ params }: { params: { id: string } }) {
+function ThreadPage({ params }: { params: { id: string } }) {
   const [messages, setMessages] = useState<any[]>([]);
   const [meta, setMeta] = useState<any>(null);
   const [text, setText] = useState("");
@@ -61,5 +62,13 @@ export default function ThreadPage({ params }: { params: { id: string } }) {
         <button type="submit" disabled={busy || !text.trim()} className="rounded bg-brand px-5 py-2 text-white disabled:opacity-50">ارسال</button>
       </form>
     </main>
+  );
+}
+
+export default function Page(props: any) {
+  return (
+    <RequireRole roles={["SEEKER","EMPLOYER"]}>
+      <ThreadPage {...props} />
+    </RequireRole>
   );
 }

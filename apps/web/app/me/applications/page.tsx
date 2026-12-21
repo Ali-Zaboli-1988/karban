@@ -1,8 +1,9 @@
 "use client";
+import RequireRole from "../../../components/RequireRole";
 import { api, STATUS_FA } from "../../../lib/api";
 import { useEffect, useState } from "react";
 
-export default function MyApplicationsPage() {
+function MyApplicationsPage() {
   const [apps, setApps] = useState<any[]>([]);
   const [msg, setMsg] = useState("");
 
@@ -28,5 +29,13 @@ export default function MyApplicationsPage() {
         ))}
       </ul>
     </main>
+  );
+}
+
+export default function Page(props: any) {
+  return (
+    <RequireRole roles={["SEEKER"]}>
+      <MyApplicationsPage {...props} />
+    </RequireRole>
   );
 }

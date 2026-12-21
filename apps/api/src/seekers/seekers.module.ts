@@ -2,9 +2,11 @@ import { AuthModule } from '../auth/auth.module';
 import { BadRequestException, Body, Controller, Delete, Get, Module, Param, ParseIntPipe, Post, Put, Req, UseGuards } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { Roles, RolesGuard } from "../auth/roles";
 
 @Controller("seekers")
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles("SEEKER", "ADMIN")
 class SeekersController {
   constructor(private readonly prisma: PrismaService) {}
 

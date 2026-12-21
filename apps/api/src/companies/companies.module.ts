@@ -2,6 +2,7 @@ import { AuthModule } from '../auth/auth.module';
 import { BadRequestException, ConflictException, Body, Controller, Get, Module, Param, Post, Put, Req, UseGuards } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { Roles, RolesGuard } from "../auth/roles";
 import { normalizeFa } from "../common/normalize-fa";
 
 const EDITABLE = ["nameFa", "nameEn", "size", "foundedYear", "website", "description", "cityId", "address", "isIndividual", "categoryId"] as const;
@@ -16,14 +17,16 @@ class CompaniesController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get("me")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("EMPLOYER", "ADMIN")
   async me(@Req() req: any) {
     const company = await this.prisma.company.findFirst({ where: { ownerId: req.user.sub } });
     return { data: company };
   }
 
   @Put("me")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles("EMPLOYER", "ADMIN")
   async upsert(@Req() req: any, @Body() body: any) {
     const existing = await this.prisma.company.findFirst({ where: { ownerId: req.user.sub } });
     const fields = pick(body);

@@ -1,4 +1,5 @@
 "use client";
+import RequireRole from "../../../components/RequireRole";
 import Link from "next/link";
 import SkillsPicker, { PickedSkill } from "../../../components/SkillsPicker";
 import { api, digitsOnly, errCode } from "../../../lib/api";
@@ -10,7 +11,7 @@ const ERRORS: Record<string, string> = {
   INVALID_SALARY: "حقوق نامعتبر است.",
 };
 
-export default function ProfileEditPage() {
+function ProfileEditPage() {
   const [f, setF] = useState({ fullName: "", headline: "", bio: "", cityId: "", remotePreference: "ANY", expectedSalaryMin: "" });
   const [cities, setCities] = useState<any[]>([]);
   const [skills, setSkills] = useState<PickedSkill[]>([]);
@@ -105,5 +106,13 @@ export default function ProfileEditPage() {
         {msg && <p className={`text-sm ${ok ? "text-green-700" : "text-red-600"}`}>{msg}</p>}
       </form>
     </main>
+  );
+}
+
+export default function Page(props: any) {
+  return (
+    <RequireRole roles={["SEEKER"]}>
+      <ProfileEditPage {...props} />
+    </RequireRole>
   );
 }

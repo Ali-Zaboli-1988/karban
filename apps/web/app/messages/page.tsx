@@ -1,9 +1,10 @@
 "use client";
+import RequireRole from "../../components/RequireRole";
 import Link from "next/link";
 import { api } from "../../lib/api";
 import { useEffect, useState } from "react";
 
-export default function MessagesPage() {
+function MessagesPage() {
   const [items, setItems] = useState<any[]>([]);
   const [msg, setMsg] = useState("در حال بارگذاری...");
 
@@ -38,5 +39,13 @@ export default function MessagesPage() {
         ))}
       </ul>
     </main>
+  );
+}
+
+export default function Page(props: any) {
+  return (
+    <RequireRole roles={["SEEKER","EMPLOYER"]}>
+      <MessagesPage {...props} />
+    </RequireRole>
   );
 }

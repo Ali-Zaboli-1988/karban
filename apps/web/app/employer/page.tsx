@@ -1,8 +1,9 @@
 "use client";
+import RequireRole from "../../components/RequireRole";
 import { api } from "../../lib/api";
 import { useEffect, useState } from "react";
 
-export default function EmployerPage() {
+function EmployerPage() {
   const [company, setCompany] = useState<any>(null);
   const [msg, setMsg] = useState("");
 
@@ -22,5 +23,13 @@ export default function EmployerPage() {
       <p className="mt-2">{company ? company.nameFa : "هنوز شرکتی ثبت نشده."}</p>
       <a href="/employer/company" className="mt-4 inline-block rounded bg-brand px-4 py-2 text-white">ویرایش شرکت</a>
     </main>
+  );
+}
+
+export default function Page(props: any) {
+  return (
+    <RequireRole roles={["EMPLOYER"]}>
+      <EmployerPage {...props} />
+    </RequireRole>
   );
 }
