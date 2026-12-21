@@ -1,10 +1,11 @@
 "use client";
+import { api } from "../../lib/api";
 import { useEffect, useState } from "react";
 
 export default function CategoriesPage() {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => {
-    fetch("http://localhost:3001/api/v1/categories").then((r) => r.json()).then((j) => setItems(j.data ?? []));
+    api("/categories").then((r) => r.json()).then((j) => setItems(j.data ?? []));
   }, []);
   return (
     <main dir="rtl" className="mx-auto max-w-2xl p-8">

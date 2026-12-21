@@ -1,4 +1,5 @@
 "use client";
+import { api, STATUS_FA } from "../../../lib/api";
 import { useEffect, useState } from "react";
 
 export default function MyApplicationsPage() {
@@ -8,7 +9,7 @@ export default function MyApplicationsPage() {
   useEffect(() => {
     const token = localStorage.getItem("karban_access");
     if (!token) { setMsg("ابتدا وارد شوید."); return; }
-    fetch("http://localhost:3001/api/v1/applications/me", { headers: { Authorization: `Bearer ${token}` } })
+    api("/applications/me", { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
       .then((j) => setApps(j.data ?? []));
   }, []);
@@ -22,7 +23,7 @@ export default function MyApplicationsPage() {
         {apps.map((a: any) => (
           <li key={a.id} className="rounded border p-3">
             <strong>{a.job?.title}</strong>
-            <div>{a.job?.company?.nameFa} — وضعیت: {a.status}</div>
+            <div>{a.job?.company?.nameFa} — وضعیت: {STATUS_FA[a.status] ?? a.status}</div>
           </li>
         ))}
       </ul>

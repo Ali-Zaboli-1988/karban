@@ -1,5 +1,7 @@
+import { API_URL, safeDecode } from "../../../lib/api";
+import ApplyButton from "../../../components/ApplyButton";
 export default async function JobDetailPage({ params }: { params: { slug: string } }) {
-  const res = await fetch(`http://localhost:3001/api/v1/jobs/${encodeURIComponent(params.slug)}`, { cache: "no-store" });
+  const res = await fetch(`${API_URL}/jobs/${encodeURIComponent(safeDecode(params.slug))}`, { cache: "no-store" });
   if (!res.ok) return <main dir="rtl" className="p-8">آگهی پیدا نشد.</main>;
   const json = await res.json();
   const job = json.data;
@@ -18,6 +20,7 @@ export default async function JobDetailPage({ params }: { params: { slug: string
           ))}
         </ul>
       )}
+      <ApplyButton jobId={job.id} />
     </main>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { api } from "../../lib/api";
 import { useEffect, useState } from "react";
 
 export default function SupportPage() {
@@ -9,7 +10,7 @@ export default function SupportPage() {
   async function load() {
     const token = localStorage.getItem("karban_access");
     if (!token) { setMsg("ابتدا وارد شوید."); return; }
-    const res = await fetch("http://localhost:3001/api/v1/tickets", { headers: { Authorization: `Bearer ${token}` } });
+    const res = await api("/tickets", { headers: { Authorization: `Bearer ${token}` } });
     const j = await res.json();
     setTickets(j.data ?? []);
   }
@@ -18,7 +19,7 @@ export default function SupportPage() {
 
   async function create() {
     const token = localStorage.getItem("karban_access");
-    const res = await fetch("http://localhost:3001/api/v1/tickets", {
+    const res = await api("/tickets", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ subject }),

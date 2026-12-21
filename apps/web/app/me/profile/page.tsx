@@ -1,4 +1,5 @@
 "use client";
+import { api } from "../../../lib/api";
 import { useEffect, useState } from "react";
 
 export default function ProfileEditPage() {
@@ -9,7 +10,7 @@ export default function ProfileEditPage() {
   useEffect(() => {
     const token = localStorage.getItem("karban_access");
     if (!token) { window.location.href = "/auth/login"; return; }
-    fetch("http://localhost:3001/api/v1/seekers/me", { headers: { Authorization: `Bearer ${token}` } })
+    api("/seekers/me", { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
       .then((j) => {
         if (j.data) { setFullName(j.data.fullName || ""); setHeadline(j.data.headline || ""); }
@@ -18,7 +19,7 @@ export default function ProfileEditPage() {
 
   async function save() {
     const token = localStorage.getItem("karban_access");
-    const res = await fetch("http://localhost:3001/api/v1/seekers/me", {
+    const res = await api("/seekers/me", {
       method: "PUT",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ fullName, headline }),

@@ -1,0 +1,60 @@
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api/v1";
+const TOKEN_KEY = "karban_access";
+
+let refreshing: Promise<string | null> | null = null;
+
+/** One shared refresh at a time (refresh tokens rotate, so parallel refreshes would trip reuse detection). */
+function refreshAccessToken(): Promise<string | null> {
+  if (!refreshing) {
+    refreshing = fetch(`${API_URL}/auth/refresh`, { method: "POST", credentials: "include" })
+      .then(async (r) => {
+        if (!r.ok) return null;
+        const j = await r.json();
+        localStorage.setItem(TOKEN_KEY, j.accessToken);
+        return j.accessToken as string;
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+  return refreshing;
+}
+
+/** Client-side fetch: adds the Bearer token and transparently refreshes it once on 401. */
+export async function api(path: string, init: RequestInit = {}): Promise<Response> {
+  const run = (token: string | null) =>
+    fetch(`${API_URL}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: { ...((init.headers as Record<string, string>) || {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+  const token = typeof window !== "undefined" ? localStorage.getItem(TOKEN_KEY) : null;
+  let res = await run(token);
+  if (res.status === 401 && token) {
+    const fresh = await refreshAccessToken();
+    if (fresh) res = await run(fresh);
+    else localStorage.removeItem(TOKEN_KEY);
+  }
+  return res;
+}
+
+export const STATUS_FA: Record<string, string> = {
+  SUBMITTED: "ارسال شده",
+  VIEWED: "مشاهده شده",
+  SHORTLISTED: "در لیست کوتاه",
+  INTERVIEW: "مصاحبه",
+  REJECTED: "رد شده",
+  HIRED: "استخدام شد",
+  WITHDRAWN: "انصراف",
+  PENDING_REVIEW: "در انتظار تأیید",
+  PUBLISHED: "منتشر شده",
+  DRAFT: "پیش‌نویس",
+  EXPIRED: "منقضی",
+  CLOSED: "بسته",
+};
+
+/** Next gives non-ASCII route params percent-encoded; decode once so encodeURIComponent doesn't double-encode. */
+export function safeDecode(v: string): string {
+  try { return decodeURIComponent(v); } catch { return v; }
+}

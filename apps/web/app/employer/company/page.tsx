@@ -1,4 +1,5 @@
 "use client";
+import { api } from "../../../lib/api";
 import { useEffect, useState } from "react";
 
 export default function CompanyEditPage() {
@@ -9,7 +10,7 @@ export default function CompanyEditPage() {
   useEffect(() => {
     const token = localStorage.getItem("karban_access");
     if (!token) { window.location.href = "/auth/login"; return; }
-    fetch("http://localhost:3001/api/v1/companies/me", { headers: { Authorization: `Bearer ${token}` } })
+    api("/companies/me", { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
       .then((j) => {
         if (j.data) { setNameFa(j.data.nameFa || ""); setSlug(j.data.slug || ""); }
@@ -18,7 +19,7 @@ export default function CompanyEditPage() {
 
   async function save() {
     const token = localStorage.getItem("karban_access");
-    const res = await fetch("http://localhost:3001/api/v1/companies/me", {
+    const res = await api("/companies/me", {
       method: "PUT",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ nameFa, slug }),

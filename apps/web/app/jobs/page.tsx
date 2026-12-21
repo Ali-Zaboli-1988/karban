@@ -1,3 +1,4 @@
+import { API_URL } from "../../lib/api";
 import Link from "next/link";
 
 export default async function JobsPage({
@@ -10,7 +11,7 @@ export default async function JobsPage({
   if (searchParams.workType) params.set("workType", searchParams.workType);
   if (searchParams.q) params.set("q", searchParams.q);
 
-  const res = await fetch(`http://localhost:3001/api/v1/jobs?${params.toString()}`, { cache: "no-store" });
+  const res = await fetch(`${API_URL}/jobs?${params.toString()}`, { cache: "no-store" });
   const json = await res.json();
   const jobs = json.data ?? [];
 

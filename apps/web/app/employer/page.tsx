@@ -1,4 +1,5 @@
 "use client";
+import { api } from "../../lib/api";
 import { useEffect, useState } from "react";
 
 export default function EmployerPage() {
@@ -8,7 +9,7 @@ export default function EmployerPage() {
   useEffect(() => {
     const token = localStorage.getItem("karban_access");
     if (!token) { setMsg("ابتدا وارد شوید."); return; }
-    fetch("http://localhost:3001/api/v1/companies/me", { headers: { Authorization: `Bearer ${token}` } })
+    api("/companies/me", { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
       .then((j) => setCompany(j.data));
   }, []);

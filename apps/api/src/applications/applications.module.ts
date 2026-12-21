@@ -14,10 +14,11 @@ class ApplicationsController {
 
   @Post("jobs/:jobId/apply")
   async apply(@Req() req: any, @Param("jobId") jobId: string, @Body() body: any) {
-    const profile = await this.prisma.seekerProfile.findUniqueOrThrow({
+    const profile = await this.prisma.seekerProfile.findUnique({
       where: { userId: req.user.sub },
       include: { skills: true },
     });
+    if (!profile) throw new BadRequestException("PROFILE_REQUIRED");
     const job = await this.prisma.job.findUnique({
       where: { id: jobId },
       include: { skills: true },

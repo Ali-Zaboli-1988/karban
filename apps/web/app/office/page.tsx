@@ -1,4 +1,5 @@
 "use client";
+import { api } from "../../lib/api";
 import { useEffect, useState } from "react";
 
 export default function OfficeQueuePage() {
@@ -8,7 +9,7 @@ export default function OfficeQueuePage() {
   useEffect(() => {
     const token = localStorage.getItem("karban_access");
     if (!token) { setMsg("ابتدا وارد شوید."); return; }
-    fetch("http://localhost:3001/api/v1/reception/queue", { headers: { Authorization: `Bearer ${token}` } })
+    api("/reception/queue", { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
       .then((j) => setQueue(j.data ?? []));
   }, []);

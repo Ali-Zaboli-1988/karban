@@ -1,4 +1,5 @@
 "use client";
+import { API_URL } from "../../../lib/api";
 import { useState } from "react";
 
 export default function LoginPage() {
@@ -8,7 +9,7 @@ export default function LoginPage() {
   const [msg, setMsg] = useState("");
 
   async function requestOtp() {
-    const res = await fetch("http://localhost:3001/api/v1/auth/otp/request", {
+    const res = await fetch(`${API_URL}/auth/otp/request`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mobile, purpose: "LOGIN" }),
@@ -19,7 +20,7 @@ export default function LoginPage() {
   }
 
   async function verifyOtp() {
-    const res = await fetch("http://localhost:3001/api/v1/auth/otp/verify", {
+    const res = await fetch(`${API_URL}/auth/otp/verify`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },

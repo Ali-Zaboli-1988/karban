@@ -1,4 +1,5 @@
 "use client";
+import { api } from "../../../../lib/api";
 import { useState } from "react";
 
 export default function NewJobPage() {
@@ -9,7 +10,7 @@ export default function NewJobPage() {
   async function save() {
     const token = localStorage.getItem("karban_access");
     if (!token) { setMsg("ابتدا وارد شوید."); return; }
-    const res = await fetch("http://localhost:3001/api/v1/jobs", {
+    const res = await api("/jobs", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify({ title, description }),

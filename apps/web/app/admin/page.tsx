@@ -1,4 +1,5 @@
 "use client";
+import { api } from "../../lib/api";
 import { useEffect, useState } from "react";
 
 export default function AdminPage() {
@@ -8,7 +9,7 @@ export default function AdminPage() {
   useEffect(() => {
     const token = localStorage.getItem("karban_access");
     if (!token) { setMsg("ابتدا وارد شوید."); return; }
-    fetch("http://localhost:3001/api/v1/admin/stats", { headers: { Authorization: `Bearer ${token}` } })
+    api("/admin/stats", { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.json())
       .then((j) => setStats(j.data))
       .catch(() => setMsg("خطا"));

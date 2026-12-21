@@ -1,5 +1,6 @@
+import { API_URL, safeDecode } from "../../../lib/api";
 export default async function CompanyPage({ params }: { params: { slug: string } }) {
-  const res = await fetch(`http://localhost:3001/api/v1/companies/${encodeURIComponent(params.slug)}`, { cache: "no-store" });
+  const res = await fetch(`${API_URL}/companies/${encodeURIComponent(safeDecode(params.slug))}`, { cache: "no-store" });
   if (!res.ok) return <main dir="rtl" className="p-8">شرکت پیدا نشد.</main>;
   const json = await res.json();
   const c = json.data;
