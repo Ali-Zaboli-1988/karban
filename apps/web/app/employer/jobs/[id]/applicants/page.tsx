@@ -31,6 +31,12 @@ export default function ApplicantsPage({ params }: { params: { id: string } }) {
     else alert("تغییر وضعیت انجام نشد.");
   }
 
+  async function message(applicationId: string) {
+    const r = await api("/threads/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ applicationId }) });
+    if (!r.ok) return alert("شروع گفتگو انجام نشد.");
+    window.location.href = `/messages/${(await r.json()).data.id}`;
+  }
+
   return (
     <main dir="rtl" className="mx-auto max-w-3xl p-8">
       <Link href="/employer/jobs" className="text-sm text-brand-light underline">← آگهی‌های من</Link>
@@ -56,6 +62,7 @@ export default function ApplicantsPage({ params }: { params: { id: string } }) {
               {ACTIONS.filter((s) => s !== a.status).map((s) => (
                 <button key={s} onClick={() => setStatus(a.id, s)} className="rounded border px-2 py-1 text-xs hover:bg-slate-50">{STATUS_FA[s]}</button>
               ))}
+              <button onClick={() => message(a.id)} className="mr-auto rounded bg-brand px-3 py-1 text-xs text-white">ارسال پیام</button>
             </div>
           </li>
         ))}

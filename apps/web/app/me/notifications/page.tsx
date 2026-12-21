@@ -13,7 +13,7 @@ function describe(n: any): { text: string; href?: string } {
     case "JOB_REJECTED":
       return { text: `آگهی «${p.title ?? ""}» رد شد. دلیل: ${p.reason ?? "—"}`, href: "/employer/jobs" };
     case "NEW_MESSAGE":
-      return { text: "پیام جدید دارید." };
+      return { text: `پیام جدید دارید${p.jobTitle ? ` (آگهی «${p.jobTitle}»)` : ""}.`, href: p.threadId ? `/messages/${p.threadId}` : "/messages" };
     default:
       return { text: "اعلان جدید" };
   }

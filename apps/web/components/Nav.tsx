@@ -43,6 +43,7 @@ export function Nav() {
             <Link href="/me" className={link}>پروفایل من</Link>
             <Link href="/me/applications" className={link}>درخواست‌ها</Link>
             <Link href="/me/notifications" className={link}>اعلان‌ها</Link>
+            <Link href="/messages" className={link}>پیام‌ها</Link>
             <Link href="/employer" className={link}>کارفرما</Link>
             {isStaff && <Link href="/admin" className={link}>ادمین</Link>}
             {(isStaff || role === "OFFICE") && <Link href="/office" className={link}>پذیرش</Link>}
