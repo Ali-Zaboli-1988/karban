@@ -74,3 +74,15 @@ export function errCode(json: any): string {
   const m = Array.isArray(json?.message) ? json.message[0] : json?.message;
   return typeof m === "string" ? m : "";
 }
+
+export const WORK_TYPE_FA: Record<string, string> = { FULL_TIME: "تمام‌وقت", PART_TIME: "پاره‌وقت", PROJECT: "پروژه‌ای", FREELANCE: "فریلنس", INTERNSHIP: "کارآموزی" };
+export const REMOTE_TYPE_FA: Record<string, string> = { ONSITE: "حضوری", HYBRID: "ترکیبی", REMOTE: "دورکاری" };
+
+/** Monthly salary in toman -> Persian text; null/hidden => "توافقی". */
+export function formatSalary(min: number | null, max: number | null): string {
+  const f = (n: number) => n.toLocaleString("fa-IR");
+  if (min && max) return min === max ? `${f(min)} تومان` : `${f(min)} تا ${f(max)} تومان`;
+  if (min) return `از ${f(min)} تومان`;
+  if (max) return `تا ${f(max)} تومان`;
+  return "توافقی";
+}

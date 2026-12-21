@@ -3,6 +3,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { normalizeFa } from '../common/normalize-fa';
 import { Prisma } from '@prisma/client';
 
+const hideSalary = <T extends { salaryHidden: boolean; salaryMin: number | null; salaryMax: number | null }>(j: T): T =>
+  j.salaryHidden ? { ...j, salaryMin: null, salaryMax: null } : j;
+
 @Controller('jobs')
 class JobsController {
   constructor(private readonly prisma: PrismaService) {}
@@ -20,16 +23,27 @@ class JobsController {
     @Query('take') take = '20',
     @Query('cursor') cursor?: string,
   ) {
-    const nq = normalizeFa(q);
+    const tokens = normalizeFa(q).split(' ').filter(Boolean).slice(0, 6);
+    const tokenFilters: Prisma.JobWhereInput[] = tokens.map((t) => ({
+      OR: [
+        { titleNormalized: { contains: t, mode: 'insensitive' } },
+        { description: { contains: t, mode: 'insensitive' } },
+        { company: { nameNormalized: { contains: t, mode: 'insensitive' } } },
+        { category: { nameFa: { contains: t } } },
+        { skills: { some: { skill: { nameNormalized: { contains: t, mode: 'insensitive' } } } } },
+      ],
+    }));
+    const minPay = Number(salaryMin);
     const where: Prisma.JobWhereInput = {
       status: 'PUBLISHED',
       deletedAt: null,
-      ...(nq ? { titleNormalized: { contains: nq } } : {}),
+      ...(tokenFilters.length ? { AND: tokenFilters } : {}),
       ...(city ? { city: { slug: city } } : {}),
       ...(category ? { category: { slug: category } } : {}),
       ...(workType ? { workType: workType as any } : {}),
       ...(remote ? { remoteType: remote as any } : {}),
-      ...(salaryMin ? { salaryMin: { gte: Number(salaryMin) } } : {}),
+      // salary filter never matches jobs whose salary is hidden (would leak it)
+      ...(minPay > 0 ? { salaryHidden: false, salaryMax: { gte: minPay } } : {}),
       ...(featured === 'true' ? { isFeatured: true } : {}),
     };
 
@@ -57,7 +71,7 @@ class JobsController {
     });
 
     return {
-      data,
+      data: data.map(hideSalary),
       meta: { count: data.length, nextCursor: data.length === limit ? data[data.length - 1].id : null },
     };
   }
@@ -66,10 +80,13 @@ class JobsController {
   async one(@Param('slug') slug: string) {
     const job = await this.prisma.job.findFirst({
       where: { slug, status: 'PUBLISHED', deletedAt: null },
-      include: { company: true, city: true, category: true, skills: { include: { skill: true } } },
+      include: {
+        company: { select: { nameFa: true, nameEn: true, slug: true, badge: true, website: true, description: true } },
+        city: true, category: true, skills: { include: { skill: true } },
+      },
     });
     if (!job) throw new NotFoundException('JOB_NOT_FOUND');
-    return { data: job };
+    return { data: hideSalary(job) };
   }
 }
 
