@@ -15,5 +15,15 @@ class CitiesController {
   async list() { return { data: await this.prisma.city.findMany({ orderBy: { nameFa: 'asc' } }) }; }
 }
 
-@Module({ controllers: [CategoriesController, CitiesController] })
+@Controller('skills')
+class SkillsController {
+  constructor(private readonly prisma: PrismaService) {}
+  @Get()
+  async list() {
+    const data = await this.prisma.skill.findMany({ where: { isApproved: true }, select: { id: true, nameFa: true, categoryId: true }, orderBy: { nameFa: 'asc' } });
+    return { data };
+  }
+}
+
+@Module({ controllers: [CategoriesController, CitiesController, SkillsController] })
 export class CatalogModule {}

@@ -58,3 +58,19 @@ export const STATUS_FA: Record<string, string> = {
 export function safeDecode(v: string): string {
   try { return decodeURIComponent(v); } catch { return v; }
 }
+
+/** Persian/Arabic-Indic digits -> ASCII, then keep digits only (for numeric inputs). */
+export function digitsOnly(v: string): string {
+  return v
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/\D/g, "");
+}
+
+export const LEVEL_FA = ["", "مبتدی", "کمی آشنا", "متوسط", "پیشرفته", "متخصص"];
+
+/** First API error code from a Nest error body (string or validation array). */
+export function errCode(json: any): string {
+  const m = Array.isArray(json?.message) ? json.message[0] : json?.message;
+  return typeof m === "string" ? m : "";
+}
