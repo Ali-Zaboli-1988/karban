@@ -88,7 +88,7 @@ class ApplicationsController {
     if (!STATUSES.includes(next)) throw new BadRequestException("INVALID_STATUS");
     const app = await this.prisma.application.findUnique({
       where: { id },
-      include: { seeker: { select: { userId: true } }, job: { select: { company: { select: { ownerId: true } } } } },
+      include: { seeker: { select: { userId: true } }, job: { select: { title: true, company: { select: { ownerId: true } } } } },
     });
     if (!app) throw new NotFoundException("APPLICATION_NOT_FOUND");
     const uid = req.user.sub;
@@ -102,6 +102,10 @@ class ApplicationsController {
     const [data] = await this.prisma.$transaction([
       this.prisma.application.update({ where: { id }, data: { status: next as any } }),
       this.prisma.applicationEvent.create({ data: { applicationId: id, fromStatus: app.status, toStatus: next as any, actorId: uid } }),
+      // tell the seeker when someone else (employer/staff) changes their application
+      ...(isSeeker
+        ? []
+        : [this.prisma.notification.create({ data: { userId: app.seeker.userId, type: "APPLICATION_STATUS", payload: { applicationId: id, jobTitle: app.job.title, status: next } } })]),
     ]);
     return { data };
   }
