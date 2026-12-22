@@ -10,7 +10,7 @@ const COMMON: Item[] = [["/jobs", "آگهی‌ها"], ["/categories", "دسته�
 const BY_ROLE: Record<string, Item[]> = {
   SEEKER: [["/me", "پروفایل من"], ["/me/applications", "درخواست‌ها"], ["/messages", "پیام‌ها"], ["/me/notifications", "اعلان‌ها"], ["/support", "پشتیبانی"]],
   EMPLOYER: [["/employer", "داشبورد کارفرما"], ["/employer/jobs", "آگهی‌های من"], ["/employer/jobs/new", "ثبت آگهی"], ["/messages", "پیام‌ها"], ["/me/notifications", "اعلان‌ها"], ["/support", "پشتیبانی"]],
-  ADMIN: [["/admin", "داشبورد ادمین"], ["/admin/review-queue", "صف تأیید"], ["/office", "پذیرش"], ["/support", "پشتیبانی"]],
+  ADMIN: [["/admin", "داشبورد ادمین"], ["/admin/review-queue", "صف تأیید"], ["/admin/users", "کاربران"], ["/office", "پذیرش"], ["/support", "پشتیبانی"]],
   EDITOR: [["/admin", "داشبورد ادمین"], ["/admin/review-queue", "صف تأیید"]],
   SUPPORT: [["/support", "پشتیبانی"]],
   OFFICE: [["/office", "پذیرش"]],

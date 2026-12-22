@@ -1,5 +1,6 @@
 import { AuthModule } from '../auth/auth.module';
-import { BadRequestException, Body, ConflictException, Controller, Get, Module, NotFoundException, Param, Patch, Query, Req, UseGuards } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Module, NotFoundException, Param, Patch, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { Roles, RolesGuard } from "../auth/roles";
@@ -70,5 +71,102 @@ class AdminController {
   }
 }
 
-@Module({ imports: [AuthModule], controllers: [AdminController] })
+const STAFF_ROLES = ["ADMIN", "EDITOR", "SUPPORT", "OFFICE"];
+const STATUSES = ["ACTIVE", "SUSPENDED", "BANNED"];
+const ALL_ROLES = ["SEEKER", "EMPLOYER", ...STAFF_ROLES];
+
+function toE164(raw: string): string | null {
+  const d = String(raw ?? "").replace(/\D/g, "");
+  const local = d.startsWith("98") ? d.slice(2) : d.startsWith("0") ? d.slice(1) : d;
+  return /^9\d{9}$/.test(local) ? `+98${local}` : null;
+}
+
+/** User management: ADMIN only (EDITOR can use the review queue but not this). */
+@Controller("admin/users")
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles("ADMIN")
+class AdminUsersController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  @Get()
+  async list(@Req() req: any, @Query("q") q = "", @Query("role") role = "", @Query("take") take = "50") {
+    const term = String(q).trim();
+    const digits = term.replace(/\D/g, "").replace(/^(98|0)/, "");
+    const where: Prisma.UserWhereInput = {
+      deletedAt: null,
+      ...(ALL_ROLES.includes(role) ? { role: role as any } : {}),
+      ...(term
+        ? {
+            OR: [
+              ...(digits.length >= 3 ? [{ mobile: { contains: digits } }] : []),
+              { seekerProfile: { fullName: { contains: term, mode: "insensitive" as const } } },
+              { ownedCompanies: { some: { nameFa: { contains: term } } } },
+            ],
+          }
+        : {}),
+    };
+    const rows = await this.prisma.user.findMany({
+      where,
+      select: {
+        id: true, mobile: true, role: true, status: true, isSeed: true, lastLoginAt: true, createdAt: true,
+        seekerProfile: { select: { fullName: true } },
+        ownedCompanies: { select: { nameFa: true }, take: 1 },
+      },
+      orderBy: [{ role: "asc" }, { createdAt: "desc" }],
+      take: Math.min(Number(take) || 50, 100),
+    });
+    const data = rows.map((u) => ({
+      id: u.id, mobile: u.mobile, role: u.role, status: u.status, isSeed: u.isSeed, lastLoginAt: u.lastLoginAt, createdAt: u.createdAt,
+      name: u.seekerProfile?.fullName || u.ownedCompanies[0]?.nameFa || null,
+    }));
+    return { data, meta: { me: req.user.sub } };
+  }
+
+  /** Staff accounts are created here, never by self-registration. */
+  @Post()
+  async createStaff(@Req() req: any, @Body() body: any) {
+    const mobile = toE164(body?.mobile);
+    if (!mobile) throw new BadRequestException("INVALID_MOBILE");
+    if (!STAFF_ROLES.includes(body?.role)) throw new BadRequestException("INVALID_ROLE");
+    if (await this.prisma.user.findUnique({ where: { mobile } })) throw new ConflictException("MOBILE_EXISTS");
+    const [data] = await this.prisma.$transaction(async (tx) => {
+      const u = await tx.user.create({ data: { mobile, role: body.role, status: "ACTIVE", mobileVerifiedAt: new Date(), trustLevel: 1 } });
+      const a = await tx.auditLog.create({ data: { actorId: req.user.sub, action: "user.create_staff", entity: "User", entityId: u.id, meta: { role: body.role }, ip: req.ip ?? null } });
+      return [u, a] as const;
+    });
+    return { data: { id: data.id, mobile: data.mobile, role: data.role } };
+  }
+
+  /** Only staff roles can be changed; seekers/employers keep one role per phone for life. */
+  @Patch(":id/role")
+  async setRole(@Req() req: any, @Param("id") id: string, @Body() body: any) {
+    if (id === req.user.sub) throw new ForbiddenException("CANNOT_MODIFY_SELF");
+    if (!STAFF_ROLES.includes(body?.role)) throw new BadRequestException("INVALID_ROLE");
+    const target = await this.prisma.user.findUnique({ where: { id } });
+    if (!target || target.deletedAt) throw new NotFoundException("USER_NOT_FOUND");
+    if (!STAFF_ROLES.includes(target.role)) throw new ConflictException("ROLE_LOCKED");
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id }, data: { role: body.role } }),
+      this.prisma.refreshToken.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } }),
+      this.prisma.auditLog.create({ data: { actorId: req.user.sub, action: "user.set_role", entity: "User", entityId: id, meta: { from: target.role, to: body.role }, ip: req.ip ?? null } }),
+    ]);
+    return { ok: true };
+  }
+
+  @Patch(":id/status")
+  async setStatus(@Req() req: any, @Param("id") id: string, @Body() body: any) {
+    if (id === req.user.sub) throw new ForbiddenException("CANNOT_MODIFY_SELF");
+    if (!STATUSES.includes(body?.status)) throw new BadRequestException("INVALID_STATUS");
+    const target = await this.prisma.user.findUnique({ where: { id } });
+    if (!target || target.deletedAt) throw new NotFoundException("USER_NOT_FOUND");
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id }, data: { status: body.status } }),
+      ...(body.status !== "ACTIVE" ? [this.prisma.refreshToken.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } })] : []),
+      this.prisma.auditLog.create({ data: { actorId: req.user.sub, action: "user.set_status", entity: "User", entityId: id, meta: { from: target.status, to: body.status }, ip: req.ip ?? null } }),
+    ]);
+    return { ok: true };
+  }
+}
+
+@Module({ imports: [AuthModule], controllers: [AdminController, AdminUsersController] })
 export class AdminModule {}

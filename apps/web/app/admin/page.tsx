@@ -30,6 +30,10 @@ function AdminPage() {
         <span>صف تأیید آگهی‌ها</span>
         <span className="rounded bg-accent px-2 py-1 text-sm">{Number(stats.pending).toLocaleString("fa-IR")} در انتظار</span>
       </Link>
+      <Link href="/admin/users" className="mt-3 flex items-center justify-between rounded border bg-white p-4 hover:bg-slate-50">
+        <span>مدیریت کاربران</span>
+        <span className="text-sm text-slate-500">کارکنان، تعلیق حساب</span>
+      </Link>
       <ul className="mt-4 space-y-2">
         <li>آگهی‌ها: {Number(stats.jobs).toLocaleString("fa-IR")}</li>
         <li>کارجویان: {Number(stats.seekers).toLocaleString("fa-IR")}</li>
