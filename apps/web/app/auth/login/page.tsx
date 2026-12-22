@@ -1,6 +1,9 @@
 "use client";
 import { API_URL, roleHome } from "../../../lib/api";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
+
+// same-site relative path only (blocks "//evil.com" and "/\\evil.com")
+const SAFE_NEXT = /^\/[^/\\]/;
 
 const ERRORS: Record<string, string> = {
   INVALID_MOBILE: "شمارهٔ موبایل معتبر نیست. نمونه: 09121234567",
@@ -38,6 +41,9 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [accountType, setAccountType] = useState<"SEEKER" | "EMPLOYER">("SEEKER");
   const [step, setStep] = useState<"mobile" | "otp">("mobile");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") === "register") setMode("register");
+  }, []);
   const [msg, setMsg] = useState("");
   const [ok, setOk] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -79,7 +85,9 @@ export default function LoginPage() {
         localStorage.setItem("karban_access", json.accessToken);
         setOk(true); setMsg("ورود موفق.");
         const role = json.user?.role;
-        window.location.href = roleHome(role);
+        const next = new URLSearchParams(window.location.search).get("next") || "";
+        // only same-site relative paths, and only for job seekers (the page they came from)
+        window.location.href = role === "SEEKER" && SAFE_NEXT.test(next) ? next : roleHome(role);
         return;
       }
       setOk(false); setMsg(errText(json, "ورود انجام نشد."));

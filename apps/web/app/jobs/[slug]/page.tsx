@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { API_URL, formatSalary, LEVEL_FA, REMOTE_TYPE_FA, safeDecode, WORK_TYPE_FA } from "../../../lib/api";
 import ApplyButton from "../../../components/ApplyButton";
+import MatchPanel from "../../../components/MatchPanel";
 
 export default async function JobDetailPage({ params }: { params: { slug: string } }) {
   const res = await fetch(`${API_URL}/jobs/${encodeURIComponent(safeDecode(params.slug))}`, { cache: "no-store" });
@@ -36,6 +37,7 @@ export default async function JobDetailPage({ params }: { params: { slug: string
           </ul>
         </>
       )}
+      <MatchPanel jobId={job.id} />
       <ApplyButton jobId={job.id} />
     </main>
   );

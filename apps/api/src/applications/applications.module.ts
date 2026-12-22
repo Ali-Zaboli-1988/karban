@@ -8,10 +8,48 @@ import { computeMatch } from "../matching/score";
 const STATUSES = ["SUBMITTED", "VIEWED", "SHORTLISTED", "INTERVIEW", "REJECTED", "HIRED", "WITHDRAWN"];
 const STAFF = ["ADMIN", "EDITOR"];
 
+/** Builds computeMatch inputs the same way for the preview and for the real application. */
+function matchFor(profile: any, job: any) {
+  return computeMatch(
+    {
+      skills: new Map<number, number>(profile.skills.map((s: any) => [s.skillId, s.level])),
+      cityId: profile.cityId ?? null,
+      remotePreference: (profile.remotePreference as any) ?? "ANY",
+      workTypes: profile.workTypes ?? [],
+      expectedSalaryMin: profile.expectedSalaryMin ?? null,
+    },
+    {
+      skills: job.skills.map((s: any) => ({ skillId: s.skillId, required: s.required, minLevel: s.minLevel })),
+      cityId: job.cityId ?? null,
+      remoteType: job.remoteType as any,
+      workType: job.workType,
+      salaryMax: job.salaryMax ?? null,
+      salaryHidden: job.salaryHidden,
+    },
+  );
+}
+
 @Controller("applications")
 @UseGuards(JwtAuthGuard, RolesGuard)
 class ApplicationsController {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Match preview shown on the job page before applying. Same formula as apply(). */
+  @Roles("SEEKER", "ADMIN")
+  @Get("jobs/:jobId/match")
+  async match(@Req() req: any, @Param("jobId") jobId: string) {
+    const job = await this.prisma.job.findUnique({ where: { id: jobId }, include: { skills: { include: { skill: { select: { nameFa: true } } } } } });
+    if (!job || job.status !== "PUBLISHED" || job.deletedAt) throw new NotFoundException("JOB_NOT_FOUND");
+    const profile = await this.prisma.seekerProfile.findUnique({ where: { userId: req.user.sub }, include: { skills: true } });
+    if (!profile) return { data: { hasProfile: false, skillsCount: 0 } };
+    const result = matchFor(profile, job);
+    const have = new Map<number, number>(profile.skills.map((s) => [s.skillId, s.level]));
+    const lacking = job.skills
+      .filter((s) => s.required && (have.get(s.skillId) ?? 0) < s.minLevel)
+      .map((s) => ({ skillId: s.skillId, name: s.skill.nameFa, minLevel: s.minLevel, level: have.get(s.skillId) ?? 0 }));
+    const applied = !!(await this.prisma.application.findUnique({ where: { jobId_seekerId: { jobId, seekerId: profile.id } }, select: { id: true } }));
+    return { data: { hasProfile: true, skillsCount: profile.skills.length, score: result.score, lacking, applied } };
+  }
 
   @Roles("SEEKER", "ADMIN")
   @Post("jobs/:jobId/apply")
@@ -29,23 +67,7 @@ class ApplicationsController {
     const dup = await this.prisma.application.findUnique({ where: { jobId_seekerId: { jobId, seekerId: profile.id } } });
     if (dup) throw new ConflictException("ALREADY_APPLIED");
 
-    const result = computeMatch(
-      {
-        skills: new Map(profile.skills.map((s) => [s.skillId, s.level])),
-        cityId: profile.cityId ?? null,
-        remotePreference: (profile.remotePreference as any) ?? "ANY",
-        workTypes: profile.workTypes ?? [],
-        expectedSalaryMin: profile.expectedSalaryMin ?? null,
-      },
-      {
-        skills: job.skills.map((s) => ({ skillId: s.skillId, required: s.required, minLevel: s.minLevel })),
-        cityId: job.cityId ?? null,
-        remoteType: job.remoteType as any,
-        workType: job.workType,
-        salaryMax: job.salaryMax ?? null,
-        salaryHidden: job.salaryHidden,
-      },
-    );
+    const result = matchFor(profile, job);
 
     const data = await this.prisma.application.create({
       data: {
